@@ -61,7 +61,7 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
           <p className="font-semibold">Został jeszcze jeden krok: zgoda w telefonie</p>
           <p>
             W ustawieniach ułatwień dostępu znajdź „Kaucjusz: kupony przy kasie” (na Samsungu w „Zainstalowane
-            aplikacje”) i włącz. Kaucjusz dowie się tylko, że otwarto jedną z tych aplikacji. Nie widzi ich treści.
+            aplikacje”) i włącz. Kaucjusz dowie się tylko, że otwarto jedną z tych aplikacji albo ekran główny. Nie widzi ich treści.
           </p>
           <button type="button" onClick={() => void TillReminder.openAccessibilitySettings()} className={BUTTON}>
             Otwórz ułatwienia dostępu

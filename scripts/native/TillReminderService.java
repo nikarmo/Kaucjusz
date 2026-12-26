@@ -1,11 +1,16 @@
 package pl.kaucjusz.app;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -13,35 +18,69 @@ import android.view.accessibility.AccessibilityEvent;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
  * Reminds about a voucher when a shop's loyalty app is opened, which people do at the till.
- * The configuration limits it to those apps and gives no access to what they show.
+ * The configuration limits it to those apps and gives no access to what they show;
+ * the home screen is added only to notice that the app was left.
  */
 public class TillReminderService extends AccessibilityService {
 
     private static final String CHANNEL = "till";
-    /** Every screen of the other app reports itself, so one visit must not remind repeatedly */
-    private static final long QUIET_MS = 10 * 60 * 1000;
+    private static final long VISIBLE_MS = 10 * 60 * 1000;
 
-    private final Map<String, Long> remindedAt = new HashMap<>();
+    private final TillVisit visit = new TillVisit();
+    private String homeApp;
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            visit.ended();
+        }
+    };
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+    }
+
+    @Override
+    public void onDestroy() {
+        unregisterReceiver(screenOff);
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onServiceConnected() {
+        ResolveInfo home = getPackageManager().resolveActivity(
+            new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (home == null || info == null || info.packageNames == null) return;
+        homeApp = home.activityInfo.packageName;
+        if (Arrays.asList(info.packageNames).contains(homeApp)) return;
+        String[] apps = Arrays.copyOf(info.packageNames, info.packageNames.length + 1);
+        apps[apps.length - 1] = homeApp;
+        info.packageNames = apps;
+        setServiceInfo(info);
+    }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.getPackageName() == null) return;
         String app = event.getPackageName().toString();
-        Long last = remindedAt.get(app);
-        long now = SystemClock.elapsedRealtime();
-        if (last != null && now - last < QUIET_MS) return;
+        if (app.equals(homeApp)) {
+            visit.ended();
+            return;
+        }
+        if (!visit.isNew(app, SystemClock.elapsedRealtime())) return;
         try {
-            if (remind(app)) remindedAt.put(app, now);
+            if (remind(app)) visit.reminded(app);
         } catch (JSONException | SecurityException e) {
             // Without readable data or the notification permission there is nothing to show
         }
@@ -95,7 +134,7 @@ public class TillReminderService extends AccessibilityService {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(tap)
             .setAutoCancel(true)
-            .setTimeoutAfter(QUIET_MS)
+            .setTimeoutAfter(VISIBLE_MS)
             .build());
         return true;
     }

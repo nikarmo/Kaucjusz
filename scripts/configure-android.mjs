@@ -84,6 +84,10 @@ function patchManifest() {
     const queries = `
     <queries>
 ${apps.map((app) => `        <package android:name="${app}" />`).join('\n')}
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 `;
     if (!xml.includes('</application>')) throw new Error('Nie znaleziono </application> w AndroidManifest.xml.');
