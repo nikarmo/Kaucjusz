@@ -188,6 +188,24 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
           .
         </p>
       )}
+
+      <details className="text-xs text-muted border-t border-line-soft">
+        <summary className="min-h-[44px] flex items-center cursor-pointer font-medium text-brand-ink">
+          Bez tej zgody: procedura na Samsungu
+        </summary>
+        <div className="pb-1 space-y-2 leading-relaxed">
+          <p>Telefon może sam otwierać Kaucjusza razem z aplikacją sklepu:</p>
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>Otwórz Ustawienia → „Tryby i procedury” → „Procedury” i dotknij +.</li>
+            <li>W „Jeśli” wybierz otwarcie aplikacji i zaznacz aplikacje sklepów.</li>
+            <li>W „Wtedy” wybierz otwarcie aplikacji i wskaż Kaucjusza.</li>
+            <li>Zapisz i wyłącz przypomnienie w tej karcie, żeby nie działały oba naraz.</li>
+          </ol>
+          <p>
+            Procedura nie wie, czy masz kupon, więc otworzy Kaucjusza za każdym razem. Nazwy w menu mogą się trochę różnić.
+          </p>
+        </div>
+      </details>
     </section>
   );
 };
