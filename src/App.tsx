@@ -22,6 +22,7 @@ import { useAppUpdate } from './hooks/useAppUpdate';
 import { useBackButton } from './hooks/useBackButton';
 import { useExpiryReminders } from './hooks/useExpiryReminders';
 import { useTheme } from './hooks/useTheme';
+import { useTillReminder } from './hooks/useTillReminder';
 import { SAVE_ERROR, useVouchers } from './hooks/useVouchers';
 import type { AppTab, ParsedBarcodeResult, Voucher } from './types/voucher';
 import {
@@ -36,6 +37,7 @@ import {
 import { readVoucherLink, type SharedVoucher } from './utils/voucherLink';
 import { listenForSharedContent } from './utils/sharedContent';
 import { shareVoucher } from './utils/voucherShare';
+import { usableVouchers } from './utils/tillReminder';
 import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
 
 export default function App() {
@@ -54,6 +56,9 @@ export default function App() {
   } = useVouchers();
 
   const appUpdate = useAppUpdate();
+  const tillReminder = useTillReminder(vouchers);
+  const latestVouchers = useRef(vouchers);
+  latestVouchers.current = vouchers;
   const [activeTab, setActiveTab] = useState<AppTab>('vouchers');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
@@ -110,6 +115,21 @@ export default function App() {
           setSelectedVoucherId(null);
           setPendingScan(null);
           setEditingVoucher(null);
+          if (content.kind === 'till') {
+            // One voucher goes straight to the till, several are listed to choose from
+            const usable = usableVouchers(latestVouchers.current, content.store);
+            setActiveTab('vouchers');
+            setStatusFilter('active');
+            setSearchQuery('');
+            setStoreFilter(usable.length > 1 ? content.store : 'all');
+            if (usable.length === 1) {
+              setSelectedVoucherId(usable[0].id);
+              setShowAtTill(true);
+            } else if (usable.length === 0) {
+              showToast(`Nie masz ważnego kuponu: ${content.store}.`);
+            }
+            return;
+          }
           setIncomingImage(content.file);
           setActiveTab('scanner');
         },
@@ -740,6 +760,7 @@ export default function App() {
 
             <AppSettingsView
               appUpdate={appUpdate}
+              tillReminder={tillReminder}
               vouchers={vouchers}
               reminders={reminders}
               theme={theme}

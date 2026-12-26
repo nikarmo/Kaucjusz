@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="till_reminder_label">Kaucjusz: kupony przy kasie</string>
+    <string name="till_reminder_description">Gdy otworzysz aplikację Lidl Plus lub Biedronka, Kaucjusz przypomni o ważnym kuponie do tego sklepu. Dowiaduje się tylko, że aplikacja została otwarta. Nie widzi jej treści, innych aplikacji ani tego, co piszesz.</string>
+</resources>

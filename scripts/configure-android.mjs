@@ -8,6 +8,7 @@ const appDir = path.join(androidDir, 'app');
 const manifestPath = path.join(appDir, 'src', 'main', 'AndroidManifest.xml');
 const buildGradlePath = path.join(appDir, 'build.gradle');
 const resDir = path.join(appDir, 'src', 'main', 'res');
+const nativeDir = path.join(path.dirname(new URL(import.meta.url).pathname), 'native');
 
 if (!fs.existsSync(appDir)) {
   console.error('Brak katalogu android/app. Najpierw uruchom: npx cap add android');
@@ -61,19 +62,50 @@ function patchManifest() {
     fs.writeFileSync(manifestPath, xml, 'utf8');
     console.log('Dodano odbieranie udostępnionych kuponów i linków.');
   }
+
+  // Reminder shown when a shop's loyalty app is opened
+  if (!xml.includes('.TillReminderService')) {
+    const service = `
+        <service
+            android:name=".TillReminderService"
+            android:exported="true"
+            android:label="@string/till_reminder_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/till_reminder_service" />
+        </service>
+`;
+    const serviceXml = fs.readFileSync(path.join(nativeDir, 'res', 'xml', 'till_reminder_service.xml'), 'utf8');
+    const apps = /packageNames="([^"]+)"/.exec(serviceXml)[1].split(',');
+    const queries = `
+    <queries>
+${apps.map((app) => `        <package android:name="${app}" />`).join('\n')}
+    </queries>
+`;
+    if (!xml.includes('</application>')) throw new Error('Nie znaleziono </application> w AndroidManifest.xml.');
+    xml = xml
+      .replace('</application>', `${service}    </application>`)
+      .replace('</manifest>', `${queries}</manifest>`);
+    fs.writeFileSync(manifestPath, xml, 'utf8');
+    console.log('Dodano przypomnienie przy kasie.');
+  }
 }
 
-// 1b. Native code: the plugins for shared vouchers and app updates
+// 1b. Native code and its resources
 function copyNativeSources() {
-  const scriptDir = path.dirname(new URL(import.meta.url).pathname);
   const target = path.join(appDir, 'src', 'main', 'java', 'pl', 'kaucjusz', 'app');
   if (!fs.existsSync(path.join(target, 'MainActivity.java'))) {
     throw new Error(`Nie znaleziono MainActivity.java w ${target}.`);
   }
-  for (const file of ['MainActivity.java', 'SharedContentPlugin.java', 'AppUpdatePlugin.java']) {
-    fs.copyFileSync(path.join(scriptDir, 'native', file), path.join(target, file));
+  for (const file of fs.readdirSync(nativeDir).filter((name) => name.endsWith('.java'))) {
+    fs.copyFileSync(path.join(nativeDir, file), path.join(target, file));
   }
-  console.log('Skopiowano natywny kod (udostępnione kupony, aktualizacje).');
+  fs.cpSync(path.join(nativeDir, 'res'), resDir, { recursive: true });
+  console.log('Skopiowano natywny kod (udostępnione kupony, aktualizacje, przypomnienie przy kasie).');
 }
 
 // 2. Copy persistent debug keystore (Base64) so CI debug builds keep a constant signature

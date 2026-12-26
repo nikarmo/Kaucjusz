@@ -1,0 +1,94 @@
+import React from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import type { TillReminderState } from '../hooks/useTillReminder';
+import { TILL_SHOPS, TillReminder } from '../utils/tillReminder';
+
+const BUTTON =
+  'min-h-[44px] px-4 py-2 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover transition-colors';
+
+/** Switches for the reminder shown when Lidl Plus or Biedronka is opened. */
+export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state }) => {
+  const { settings, allowed, installed, error } = state;
+  return (
+    <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
+      <label className="flex items-center justify-between gap-4 min-h-[44px]">
+        <span>
+          <span className="block font-display text-base font-semibold text-ink">Przypomnienie przy kasie</span>
+          <span className="block text-xs text-muted mt-0.5">
+            Gdy otworzysz aplikację sklepu, a masz do niego ważny kupon, przyjdzie powiadomienie.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={settings.enabled}
+          onChange={(e) => void state.setEnabled(e.target.checked)}
+          className="w-6 h-6 shrink-0 accent-brand-ink"
+        />
+      </label>
+      {error && <p className="text-xs font-medium text-danger">{error}</p>}
+
+      {settings.enabled && (
+        <div className="divide-y divide-line-soft border-t border-line-soft">
+          {TILL_SHOPS.map(({ store, app, appName }) => (
+            <label key={store} className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+              <span>
+                <span className="block text-sm font-medium text-ink">{store}</span>
+                <span className="block text-xs text-muted">
+                  Aplikacja {appName}
+                  {allowed !== null && !installed.includes(app) && ': nie ma jej na tym telefonie'}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={!settings.muted.includes(store)}
+                onChange={(e) => state.setStore(store, e.target.checked)}
+                className="w-6 h-6 shrink-0 accent-brand-ink"
+              />
+            </label>
+          ))}
+        </div>
+      )}
+
+      {settings.enabled && allowed && (
+        <p className="flex items-center gap-2 text-xs font-medium text-brand-ink">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          Zgoda jest włączona, przypomnienia działają.
+        </p>
+      )}
+
+      {settings.enabled && allowed === false && (
+        <div className="rounded-xl bg-warn-soft border border-warn-line text-warn text-xs leading-relaxed p-3.5 space-y-2.5">
+          <p className="font-semibold">Został jeszcze jeden krok: zgoda w telefonie</p>
+          <p>
+            W ustawieniach ułatwień dostępu znajdź „Kaucjusz: kupony przy kasie” (na Samsungu w „Zainstalowane
+            aplikacje”) i włącz. Kaucjusz dowie się tylko, że otwarto jedną z tych aplikacji. Nie widzi ich treści.
+          </p>
+          <button type="button" onClick={() => void TillReminder.openAccessibilitySettings()} className={BUTTON}>
+            Otwórz ułatwienia dostępu
+          </button>
+          <p>
+            Przełącznik jest szary? Otwórz informacje o aplikacji, dotknij ⋮ i wybierz „Zezwól na ustawienia z
+            ograniczeniami”, a potem wróć do pierwszego kroku.
+          </p>
+          <button type="button" onClick={() => void TillReminder.openAppInfo()} className={BUTTON}>
+            Informacje o aplikacji
+          </button>
+        </div>
+      )}
+
+      {!settings.enabled && allowed && (
+        <p className="text-xs text-muted leading-relaxed">
+          Wyłączone. Zgoda w telefonie nadal jest włączona, cofniesz ją w{' '}
+          <button
+            type="button"
+            onClick={() => void TillReminder.openAccessibilitySettings()}
+            className="font-medium text-brand-ink underline"
+          >
+            ułatwieniach dostępu
+          </button>
+          .
+        </p>
+      )}
+    </section>
+  );
+};

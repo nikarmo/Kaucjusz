@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { readTillAddress } from './tillReminder';
 import { findSharedVoucher, type SharedVoucher } from './voucherLink';
 
 interface RawContent {
@@ -17,11 +18,14 @@ const SharedContent = registerPlugin<SharedContentPlugin>('SharedContent');
 export type SharedContentResult =
   | { kind: 'voucher'; voucher: SharedVoucher }
   | { kind: 'image'; file: File }
+  | { kind: 'till'; store: string }
   | { kind: 'damaged' }
   | { kind: 'unknown' };
 
 /** A link is preferred, because it holds the exact data; undefined when nothing was shared. */
 export function interpretSharedContent(raw: RawContent): SharedContentResult | undefined {
+  const store = raw.text ? readTillAddress(raw.text) : undefined;
+  if (store) return { kind: 'till', store };
   const voucher = raw.text ? findSharedVoucher(raw.text) : undefined;
   if (voucher) return { kind: 'voucher', voucher };
   if (raw.image) {

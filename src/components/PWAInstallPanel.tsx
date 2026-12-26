@@ -11,7 +11,9 @@ import {
   WifiOff,
 } from 'lucide-react';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
+import type { TillReminderState } from '../hooks/useTillReminder';
 import { AppUpdateCard } from './AppUpdatePanel';
+import { TillReminderCard } from './TillReminderCard';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import type { Voucher } from '../types/voucher';
 import type { ThemeSetting } from '../utils/theme';
@@ -137,6 +139,7 @@ const THEME_OPTIONS: { value: ThemeSetting; label: string }[] = [
 
 interface AppSettingsViewProps {
   appUpdate: AppUpdateState;
+  tillReminder: TillReminderState;
   vouchers: Voucher[];
   reminders: {
     supported: boolean;
@@ -150,6 +153,7 @@ interface AppSettingsViewProps {
 
 export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   appUpdate,
+  tillReminder,
   vouchers,
   reminders,
   theme,
@@ -341,6 +345,8 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           {reminderError && <p className="text-xs font-medium text-danger">{reminderError}</p>}
         </section>
       )}
+
+      {tillReminder.supported && <TillReminderCard state={tillReminder} />}
 
       {/* Backup & Export */}
       <section className="bg-surface border border-line rounded-2xl p-5 space-y-4">

@@ -68,3 +68,7 @@ Wersję w `package.json` podnosimy przy każdym scaleniu z `main`: `npm version 
 ## Aktualizacje w aplikacji
 
 Razem ze stroną publikują się `version.json` i `Kaucjusz-<versionCode>.apk`. Aplikacja na Androidzie sprawdza ten plik przy każdym otwarciu, także po powrocie z tła (najwyżej raz na minutę), pokazuje pasek o nowszej wersji i po dotknięciu „Aktualizuj” pobiera APK i otwiera instalator Androida. Instalację zawsze potwierdza użytkownik, a Android odrzuci plik podpisany innym kluczem.
+
+## Przypomnienie przy kasie
+
+`TillReminderService` to usługa ułatwień dostępu ograniczona w `scripts/native/res/xml/till_reminder_service.xml` do aplikacji Lidl Plus i Biedronka, bez dostępu do ich treści. Po otwarciu jednej z nich pokazuje powiadomienie, gdy jest ważny kupon tego sklepu (najwyżej raz na 10 minut). Funkcja jest domyślnie wyłączona. Listę aplikacji trzeba zmieniać razem z `src/utils/tillReminder.ts`.

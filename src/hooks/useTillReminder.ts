@@ -1,0 +1,94 @@
+import { App as NativeApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { useCallback, useEffect, useState } from 'react';
+import type { Voucher } from '../types/voucher';
+import {
+  planTillReminders,
+  TILL_SHOPS,
+  TillReminder,
+  type TillReminderSettings,
+  type TillStore,
+} from '../utils/tillReminder';
+
+const SETTING_KEY = 'kaucjusz_till_reminder_v1';
+const OFF: TillReminderSettings = { enabled: false, muted: [] };
+
+function readSettings(): TillReminderSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTING_KEY) ?? 'null');
+    if (typeof saved?.enabled !== 'boolean' || !Array.isArray(saved.muted)) return OFF;
+    return { enabled: saved.enabled, muted: saved.muted };
+  } catch {
+    return OFF;
+  }
+}
+
+/** Reminder shown when a shop's loyalty app is opened; Android app only, off by default. */
+export function useTillReminder(vouchers: Voucher[]) {
+  const supported = Capacitor.isNativePlatform();
+  const [settings, setSettings] = useState(readSettings);
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [installed, setInstalled] = useState<string[]>([]);
+  const [error, setError] = useState('');
+
+  const refresh = useCallback(async () => {
+    try {
+      const status = await TillReminder.status({ apps: TILL_SHOPS.map((s) => s.app) });
+      setAllowed(status.allowed);
+      setInstalled(status.installed);
+    } catch {
+      setAllowed(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!supported) return;
+    void refresh();
+    // The permission is given in the phone settings, outside the app
+    const onVisible = () => document.visibilityState === 'visible' && void refresh();
+    const resume = NativeApp.addListener('resume', () => void refresh());
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      void resume.then((handle) => handle.remove());
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [supported, refresh]);
+
+  useEffect(() => {
+    if (supported) void TillReminder.sync({ shops: planTillReminders(vouchers, settings) }).catch(() => {});
+  }, [supported, settings, vouchers]);
+
+  const save = (next: TillReminderSettings) => {
+    setSettings(next);
+    try {
+      localStorage.setItem(SETTING_KEY, JSON.stringify(next));
+    } catch {
+      // Applies until the app is closed
+    }
+  };
+
+  const setEnabled = async (enabled: boolean) => {
+    setError('');
+    if (enabled) {
+      const granted = await LocalNotifications.requestPermissions()
+        .then(({ display }) => display === 'granted')
+        .catch(() => false);
+      if (!granted) {
+        setError('Android blokuje powiadomienia. Włącz je dla Kaucjusza w ustawieniach telefonu.');
+        return;
+      }
+    }
+    save({ ...settings, enabled });
+  };
+
+  const setStore = (store: TillStore, on: boolean) =>
+    save({
+      ...settings,
+      muted: on ? settings.muted.filter((s) => s !== store) : [...settings.muted.filter((s) => s !== store), store],
+    });
+
+  return { supported, settings, allowed, installed, error, setEnabled, setStore };
+}
+
+export type TillReminderState = ReturnType<typeof useTillReminder>;
