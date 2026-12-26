@@ -14,6 +14,7 @@ final class TillVisit {
 
     private String remindedApp;
     private long remindedAt;
+    private boolean vouchersSeen;
     private long lastSeen;
 
     boolean isNew(String app, long now) {
@@ -25,13 +26,19 @@ final class TillVisit {
     void reminded(String app, long now) {
         remindedApp = app;
         remindedAt = now;
+        vouchersSeen = false;
     }
 
-    /** The user went to the home screen or turned the screen off; returns the app left, if any. */
+    /** Kaucjusz was opened during the visit, so leaving needs no reminder. */
+    void sawVouchers() {
+        vouchersSeen = true;
+    }
+
+    /** The user went to the home screen or turned the screen off; returns the app to remind about, if any. */
     String ended(long now) {
         if (remindedApp == null || now - remindedAt < OPENING_MS) return null;
         String left = remindedApp;
         remindedApp = null;
-        return left;
+        return vouchersSeen ? null : left;
     }
 }

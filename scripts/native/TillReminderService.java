@@ -34,6 +34,8 @@ public class TillReminderService extends AccessibilityService {
 
     private static final long VISIBLE_MS = 10 * 60 * 1000;
 
+    private static TillReminderService running;
+
     private final TillVisit visit = new TillVisit();
     private String homeApp;
     /** App left a moment ago, waiting for its second reminder */
@@ -50,14 +52,23 @@ public class TillReminderService extends AccessibilityService {
         }
     };
 
+    /** Whoever has Kaucjusz open remembers about the voucher. */
+    static void onKaucjuszOpened() {
+        if (running == null) return;
+        running.visit.sawVouchers();
+        running.stopWaiting();
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
+        running = this;
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
 
     @Override
     public void onDestroy() {
+        running = null;
         unregisterReceiver(screenOff);
         stopWaiting();
         super.onDestroy();

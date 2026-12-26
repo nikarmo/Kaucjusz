@@ -37,6 +37,12 @@ public class TillReminderPlugin extends Plugin {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ON_LEAVE, false);
     }
 
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        TillReminderService.onKaucjuszOpened();
+    }
+
     /** Seconds */
     static int savedLeaveDelay(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(LEAVE_DELAY, 0);
