@@ -437,7 +437,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
             <div className="mt-2.5 flex flex-wrap gap-2">
               {[
-                { label: '+0,05 zł', val: 0.05 },
+                { label: '+0,10 zł', val: 0.1 },
                 { label: '+0,50 zł', val: 0.5 },
                 { label: '+1,00 zł', val: 1.0 },
                 { label: '+5,00 zł', val: 5.0 },
