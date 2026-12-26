@@ -6,19 +6,23 @@ import type { Voucher } from '../types/voucher';
 import {
   planTillReminders,
   TILL_SHOPS,
+  TILL_VIBRATIONS,
   TillReminder,
   type TillReminderSettings,
   type TillStore,
+  type TillVibration,
 } from '../utils/tillReminder';
 
 const SETTING_KEY = 'kaucjusz_till_reminder_v1';
-const OFF: TillReminderSettings = { enabled: false, muted: [] };
+const OFF: TillReminderSettings = { enabled: false, muted: [], vibration: 'normal' };
 
 function readSettings(): TillReminderSettings {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTING_KEY) ?? 'null');
     if (typeof saved?.enabled !== 'boolean' || !Array.isArray(saved.muted)) return OFF;
-    return { enabled: saved.enabled, muted: saved.muted };
+    // Missing in settings saved before the choice existed
+    const vibration = TILL_VIBRATIONS.find((v) => v.value === saved.vibration)?.value ?? OFF.vibration;
+    return { enabled: saved.enabled, muted: saved.muted, vibration };
   } catch {
     return OFF;
   }
@@ -56,7 +60,7 @@ export function useTillReminder(vouchers: Voucher[]) {
   }, [supported, refresh]);
 
   useEffect(() => {
-    if (supported) void TillReminder.sync({ shops: planTillReminders(vouchers, settings) }).catch(() => {});
+    if (supported) void TillReminder.sync({ shops: planTillReminders(vouchers, settings), vibration: settings.vibration }).catch(() => {});
   }, [supported, settings, vouchers]);
 
   const save = (next: TillReminderSettings) => {
@@ -88,7 +92,12 @@ export function useTillReminder(vouchers: Voucher[]) {
       muted: on ? settings.muted.filter((s) => s !== store) : [...settings.muted.filter((s) => s !== store), store],
     });
 
-  return { supported, settings, allowed, installed, error, setEnabled, setStore };
+  const setVibration = (vibration: TillVibration) => {
+    save({ ...settings, vibration });
+    void TillReminder.previewVibration({ vibration }).catch(() => {});
+  };
+
+  return { supported, settings, allowed, installed, error, setEnabled, setStore, setVibration };
 }
 
 export type TillReminderState = ReturnType<typeof useTillReminder>;

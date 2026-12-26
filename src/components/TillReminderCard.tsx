@@ -1,7 +1,7 @@
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import type { TillReminderState } from '../hooks/useTillReminder';
-import { TILL_SHOPS, TillReminder } from '../utils/tillReminder';
+import { TILL_SHOPS, TILL_VIBRATIONS, TillReminder } from '../utils/tillReminder';
 
 const BUTTON =
   'min-h-[44px] px-4 py-2 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover transition-colors';
@@ -46,6 +46,30 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
               />
             </label>
           ))}
+        </div>
+      )}
+
+      {settings.enabled && (
+        <div className="space-y-2">
+          <p id="till-vibration" className="text-sm font-medium text-ink">
+            Wibracja
+          </p>
+          <div role="group" aria-labelledby="till-vibration" className="flex p-1 rounded-xl bg-track">
+            {TILL_VIBRATIONS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={settings.vibration === value}
+                onClick={() => state.setVibration(value)}
+                className={`flex-1 min-h-[44px] px-1 rounded-lg text-xs font-medium transition-colors ${
+                  settings.vibration === value ? 'bg-segment text-ink shadow-xs' : 'text-muted'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted">Zwykła działa według ustawień telefonu.</p>
         </div>
       )}
 

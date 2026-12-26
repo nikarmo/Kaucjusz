@@ -10,10 +10,21 @@ export const TILL_SHOPS = [
 
 export type TillStore = (typeof TILL_SHOPS)[number]['store'];
 
+/** Values are also known to scripts/native/TillVibration.java */
+export const TILL_VIBRATIONS = [
+  { value: 'short', label: 'Krótka' },
+  { value: 'normal', label: 'Zwykła' },
+  { value: 'long', label: 'Długa' },
+  { value: 'off', label: 'Wyłączona' },
+] as const;
+
+export type TillVibration = (typeof TILL_VIBRATIONS)[number]['value'];
+
 export interface TillReminderSettings {
   enabled: boolean;
   /** Stores switched off one by one */
   muted: TillStore[];
+  vibration: TillVibration;
 }
 
 interface ShopReminder {
@@ -23,7 +34,8 @@ interface ShopReminder {
 }
 
 interface TillReminderPlugin {
-  sync(options: { shops: ShopReminder[] }): Promise<void>;
+  sync(options: { shops: ShopReminder[]; vibration: TillVibration }): Promise<void>;
+  previewVibration(options: { vibration: TillVibration }): Promise<void>;
   status(options: { apps: string[] }): Promise<{ allowed: boolean; installed: string[] }>;
   openAccessibilitySettings(): Promise<void>;
   openAppInfo(): Promise<void>;

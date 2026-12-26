@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Voucher } from '../types/voucher';
-import { planTillReminders, readTillAddress, TILL_SHOPS } from './tillReminder';
+import { planTillReminders, readTillAddress, TILL_SHOPS, TILL_VIBRATIONS } from './tillReminder';
 
 const v = (store: string, patch: Partial<Voucher> = {}): Voucher => ({
   id: store,
@@ -14,7 +14,7 @@ const v = (store: string, patch: Partial<Voucher> = {}): Voucher => ({
   status: 'active',
   ...patch,
 });
-const on = { enabled: true, muted: [] };
+const on = { enabled: true, muted: [], vibration: 'normal' as const };
 
 describe('planTillReminders', () => {
   it('passes only vouchers the till would accept', () => {
@@ -43,4 +43,10 @@ it('reads the store from the address of a reminder', () => {
 it('lists the same apps in the Android service', () => {
   const xml = readFileSync('scripts/native/res/xml/till_reminder_service.xml', 'utf8');
   expect(/packageNames="([^"]+)"/.exec(xml)?.[1].split(',')).toEqual(TILL_SHOPS.map((s) => s.app));
+});
+
+it('offers the same vibrations as the Android service', () => {
+  const java = readFileSync('scripts/native/TillVibration.java', 'utf8');
+  const names = [...java.matchAll(/^ {4}([A-Z]+)\("till/gm)].map((m) => m[1].toLowerCase());
+  expect(names.sort()).toEqual(TILL_VIBRATIONS.map((v) => v.value as string).sort());
 });

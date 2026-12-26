@@ -2,8 +2,6 @@ package pl.kaucjusz.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -12,7 +10,6 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
-import android.os.Build;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.core.app.NotificationCompat;
@@ -32,7 +29,6 @@ import org.json.JSONObject;
  */
 public class TillReminderService extends AccessibilityService {
 
-    private static final String CHANNEL = "till";
     private static final long VISIBLE_MS = 10 * 60 * 1000;
 
     private final TillVisit visit = new TillVisit();
@@ -114,11 +110,8 @@ public class TillReminderService extends AccessibilityService {
         NotificationManagerCompat notifications = NotificationManagerCompat.from(this);
         if (count == 0 || !notifications.areNotificationsEnabled()) return false;
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                CHANNEL, "Kupony przy kasie", NotificationManager.IMPORTANCE_HIGH);
-            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(channel);
-        }
+        TillVibration vibration = TillReminderPlugin.savedVibration(this);
+        vibration.prepareChannel(this);
         String store = shop.getString("store");
         Uri target = new Uri.Builder().scheme("kaucjusz").authority("kasa").appendQueryParameter("sklep", store).build();
         Intent open = new Intent(Intent.ACTION_VIEW, target, this, MainActivity.class)
@@ -127,11 +120,12 @@ public class TillReminderService extends AccessibilityService {
             this, index, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
         // Ids of the expiry reminders are small numbers
-        notifications.notify(900_000 + index, new NotificationCompat.Builder(this, CHANNEL)
+        notifications.notify(900_000 + index, new NotificationCompat.Builder(this, vibration.channel)
             .setSmallIcon(R.drawable.ic_till_reminder)
             .setContentTitle(TillReminderText.title(count, grosze))
             .setContentText(TillReminderText.body(store, count))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVibrate(vibration.pattern)
             .setContentIntent(tap)
             .setAutoCancel(true)
             .setTimeoutAfter(VISIBLE_MS)

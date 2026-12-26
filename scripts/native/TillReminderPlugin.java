@@ -20,16 +20,31 @@ public class TillReminderPlugin extends Plugin {
 
     private static final String PREFS = "till_reminder";
     private static final String SHOPS = "shops";
+    private static final String VIBRATION = "vibration";
 
     static String savedShops(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SHOPS, "[]");
     }
 
-    /** { shops: [{ app, store, vouchers: [{ grosze, expires }] }] }; an empty list means turned off. */
+    static TillVibration savedVibration(Context context) {
+        return TillVibration.of(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(VIBRATION, null));
+    }
+
+    /** { vibration, shops: [{ app, store, vouchers: [{ grosze, expires }] }] }; an empty list means turned off. */
     @PluginMethod
     public void sync(PluginCall call) {
         JSArray shops = call.getArray(SHOPS, new JSArray());
-        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(SHOPS, shops.toString()).apply();
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(SHOPS, shops.toString())
+            .putString(VIBRATION, call.getString(VIBRATION))
+            .apply();
+        call.resolve();
+    }
+
+    /** { vibration } */
+    @PluginMethod
+    public void previewVibration(PluginCall call) {
+        TillVibration.of(call.getString(VIBRATION)).preview(getContext());
         call.resolve();
     }
 
