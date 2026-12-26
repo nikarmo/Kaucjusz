@@ -80,9 +80,9 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
           <div>
             <label className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
               <span>
-                <span className="block text-sm font-medium text-ink">Przypomnij jeszcze raz przy wyjściu</span>
+                <span className="block text-sm font-medium text-ink">Przypomnij jeszcze raz po wyłączeniu</span>
                 <span className="block text-xs text-muted">
-                  Gdy wyjdziesz z aplikacji sklepu lub zgasisz ekran, a kupon nadal jest aktywny.
+                  Gdy wyłączysz aplikację sklepu lub zgasisz ekran, a kupon nadal jest aktywny.
                 </span>
               </span>
               <input
@@ -95,7 +95,7 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
             {settings.onLeave && (
               <div className="pb-3 space-y-2">
                 <DelayPicker
-                  label="Po jakim czasie od wyjścia przypomnieć?"
+                  label="Ile czasu od wyłączenia?"
                   value={settings.leaveDelay}
                   onChange={state.setLeaveDelay}
                 />
