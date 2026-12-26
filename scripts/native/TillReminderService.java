@@ -36,7 +36,7 @@ public class TillReminderService extends AccessibilityService {
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            visit.ended();
+            leave();
         }
     };
 
@@ -71,30 +71,36 @@ public class TillReminderService extends AccessibilityService {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.getPackageName() == null) return;
         String app = event.getPackageName().toString();
         if (app.equals(homeApp)) {
-            visit.ended();
+            leave();
             return;
         }
-        if (!visit.isNew(app, SystemClock.elapsedRealtime())) return;
-        try {
-            if (remind(app)) visit.reminded(app);
-        } catch (JSONException | SecurityException e) {
-            // Without readable data or the notification permission there is nothing to show
-        }
+        long now = SystemClock.elapsedRealtime();
+        if (visit.isNew(app, now) && remind(app, false)) visit.reminded(app, now);
+    }
+
+    /** A voucher marked as redeemed in the meantime is no longer on the saved list. */
+    private void leave() {
+        String app = visit.ended(SystemClock.elapsedRealtime());
+        if (app != null && TillReminderPlugin.savedOnLeave(this)) remind(app, true);
     }
 
     @Override
     public void onInterrupt() {}
 
-    private boolean remind(String app) throws JSONException {
-        JSONArray shops = new JSONArray(TillReminderPlugin.savedShops(this));
-        for (int i = 0; i < shops.length(); i++) {
-            JSONObject shop = shops.getJSONObject(i);
-            if (app.equals(shop.getString("app"))) return remindAbout(shop, i);
+    private boolean remind(String app, boolean leaving) {
+        try {
+            JSONArray shops = new JSONArray(TillReminderPlugin.savedShops(this));
+            for (int i = 0; i < shops.length(); i++) {
+                JSONObject shop = shops.getJSONObject(i);
+                if (app.equals(shop.getString("app"))) return remindAbout(shop, i, leaving);
+            }
+        } catch (JSONException | SecurityException e) {
+            // Without readable data or the notification permission there is nothing to show
         }
         return false;
     }
 
-    private boolean remindAbout(JSONObject shop, int index) throws JSONException {
+    private boolean remindAbout(JSONObject shop, int index, boolean leaving) throws JSONException {
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
         JSONArray vouchers = shop.getJSONArray("vouchers");
         int count = 0;
@@ -123,7 +129,7 @@ public class TillReminderService extends AccessibilityService {
         notifications.notify(900_000 + index, new NotificationCompat.Builder(this, vibration.channel)
             .setSmallIcon(R.drawable.ic_till_reminder)
             .setContentTitle(TillReminderText.title(count, grosze))
-            .setContentText(TillReminderText.body(store, count))
+            .setContentText(leaving ? TillReminderText.bodyOnLeave(store, count) : TillReminderText.body(store, count))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVibrate(vibration.pattern)
             .setContentIntent(tap)

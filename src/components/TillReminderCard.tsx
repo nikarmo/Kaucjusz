@@ -46,6 +46,20 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
               />
             </label>
           ))}
+          <label className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+            <span>
+              <span className="block text-sm font-medium text-ink">Przypomnij jeszcze raz przy wyjściu</span>
+              <span className="block text-xs text-muted">
+                Gdy wyjdziesz z aplikacji sklepu lub zgasisz ekran, a kupon nadal jest aktywny.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={settings.onLeave}
+              onChange={(e) => state.setOnLeave(e.target.checked)}
+              className="w-6 h-6 shrink-0 accent-brand-ink"
+            />
+          </label>
         </div>
       )}
 

@@ -25,6 +25,8 @@ export interface TillReminderSettings {
   /** Stores switched off one by one */
   muted: TillStore[];
   vibration: TillVibration;
+  /** Second reminder after leaving the shop's app */
+  onLeave: boolean;
 }
 
 interface ShopReminder {
@@ -34,7 +36,7 @@ interface ShopReminder {
 }
 
 interface TillReminderPlugin {
-  sync(options: { shops: ShopReminder[]; vibration: TillVibration }): Promise<void>;
+  sync(options: { shops: ShopReminder[]; vibration: TillVibration; onLeave: boolean }): Promise<void>;
   previewVibration(options: { vibration: TillVibration }): Promise<void>;
   status(options: { apps: string[] }): Promise<{ allowed: boolean; installed: string[] }>;
   openAccessibilitySettings(): Promise<void>;

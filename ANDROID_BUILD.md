@@ -71,4 +71,4 @@ Razem ze stroną publikują się `version.json` i `Kaucjusz-<versionCode>.apk`. 
 
 ## Przypomnienie przy kasie
 
-`TillReminderService` to usługa ułatwień dostępu ograniczona w `scripts/native/res/xml/till_reminder_service.xml` do aplikacji Lidl Plus i Biedronka, bez dostępu do ich treści. Po otwarciu jednej z nich pokazuje powiadomienie, gdy jest ważny kupon tego sklepu (raz na każde otwarcie; koniec wizyty rozpoznaje po ekranie głównym albo zgaszeniu ekranu). Funkcja jest domyślnie wyłączona. Listę aplikacji trzeba zmieniać razem z `src/utils/tillReminder.ts`.
+`TillReminderService` to usługa ułatwień dostępu ograniczona w `scripts/native/res/xml/till_reminder_service.xml` do aplikacji Lidl Plus i Biedronka, bez dostępu do ich treści. Po otwarciu jednej z nich pokazuje powiadomienie, gdy jest ważny kupon tego sklepu (raz na każde otwarcie; koniec wizyty rozpoznaje po ekranie głównym albo zgaszeniu ekranu i wtedy może przypomnieć drugi raz). Funkcja jest domyślnie wyłączona. Listę aplikacji trzeba zmieniać razem z `src/utils/tillReminder.ts`.

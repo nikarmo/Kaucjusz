@@ -14,7 +14,7 @@ import {
 } from '../utils/tillReminder';
 
 const SETTING_KEY = 'kaucjusz_till_reminder_v1';
-const OFF: TillReminderSettings = { enabled: false, muted: [], vibration: 'normal' };
+const OFF: TillReminderSettings = { enabled: false, muted: [], vibration: 'normal', onLeave: false };
 
 function readSettings(): TillReminderSettings {
   try {
@@ -22,7 +22,7 @@ function readSettings(): TillReminderSettings {
     if (typeof saved?.enabled !== 'boolean' || !Array.isArray(saved.muted)) return OFF;
     // Missing in settings saved before the choice existed
     const vibration = TILL_VIBRATIONS.find((v) => v.value === saved.vibration)?.value ?? OFF.vibration;
-    return { enabled: saved.enabled, muted: saved.muted, vibration };
+    return { enabled: saved.enabled, muted: saved.muted, vibration, onLeave: saved.onLeave === true };
   } catch {
     return OFF;
   }
@@ -60,7 +60,9 @@ export function useTillReminder(vouchers: Voucher[]) {
   }, [supported, refresh]);
 
   useEffect(() => {
-    if (supported) void TillReminder.sync({ shops: planTillReminders(vouchers, settings), vibration: settings.vibration }).catch(() => {});
+    if (!supported) return;
+    const { vibration, onLeave } = settings;
+    void TillReminder.sync({ shops: planTillReminders(vouchers, settings), vibration, onLeave }).catch(() => {});
   }, [supported, settings, vouchers]);
 
   const save = (next: TillReminderSettings) => {
@@ -97,7 +99,9 @@ export function useTillReminder(vouchers: Voucher[]) {
     void TillReminder.previewVibration({ vibration }).catch(() => {});
   };
 
-  return { supported, settings, allowed, installed, error, setEnabled, setStore, setVibration };
+  const setOnLeave = (onLeave: boolean) => save({ ...settings, onLeave });
+
+  return { supported, settings, allowed, installed, error, setEnabled, setStore, setVibration, setOnLeave };
 }
 
 export type TillReminderState = ReturnType<typeof useTillReminder>;

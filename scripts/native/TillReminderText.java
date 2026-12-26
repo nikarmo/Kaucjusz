@@ -14,6 +14,10 @@ final class TillReminderText {
         return count + (few ? " kupony, " : " kuponów, ") + amount;
     }
 
+    static String bodyOnLeave(String store, int count) {
+        return store + (count == 1 ? ", jeszcze nieużyty" : ", jeszcze nieużyte");
+    }
+
     static String body(String store, int count) {
         return store + ", pokaż " + (count == 1 ? "kod" : "listę");
     }
