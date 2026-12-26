@@ -66,10 +66,18 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
           <button type="button" onClick={() => void TillReminder.openAccessibilitySettings()} className={BUTTON}>
             Otwórz ułatwienia dostępu
           </button>
+          <p className="font-semibold pt-1">Widzisz „Aplikacja nie otrzymała dostępu”?</p>
           <p>
-            Przełącznik jest szary? Otwórz informacje o aplikacji, dotknij ⋮ i wybierz „Zezwól na ustawienia z
-            ograniczeniami”, a potem wróć do pierwszego kroku.
+            Android blokuje tak aplikacje spoza Sklepu Play. Odblokowujesz to raz:
           </p>
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>Zamknij komunikat, wróć tutaj i dotknij „Informacje o aplikacji”.</li>
+            <li>
+              Dotknij ⋮ w prawym górnym rogu i wybierz „Zezwól na ustawienia z ograniczeniami”. Ta opcja pojawia się
+              dopiero po komunikacie.
+            </li>
+            <li>Wróć tutaj, otwórz ułatwienia dostępu i włącz przełącznik jeszcze raz.</li>
+          </ol>
           <button type="button" onClick={() => void TillReminder.openAppInfo()} className={BUTTON}>
             Informacje o aplikacji
           </button>
