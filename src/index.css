@@ -202,3 +202,11 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The ruler shows its position by itself */
+.ruler {
+  scrollbar-width: none;
+}
+.ruler::-webkit-scrollbar {
+  display: none;
+}

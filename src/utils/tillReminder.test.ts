@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Voucher } from '../types/voucher';
 import { STORE_PRESETS } from './voucherParser';
-import { planTillReminders, readTillAddress, setMuted, TILL_SHOPS, TILL_VIBRATIONS } from './tillReminder';
+import { clampLeaveDelay, formatDelay, planTillReminders, readTillAddress, setMuted, TILL_SHOPS, TILL_VIBRATIONS } from './tillReminder';
 
 const v = (store: string, patch: Partial<Voucher> = {}): Voucher => ({
   id: store,
@@ -15,7 +15,7 @@ const v = (store: string, patch: Partial<Voucher> = {}): Voucher => ({
   status: 'active',
   ...patch,
 });
-const on = { enabled: true, muted: [], vibration: 'normal' as const, onLeave: false, leaveDelay: 0 as const };
+const on = { enabled: true, muted: [], vibration: 'normal' as const, onLeave: false, leaveDelay: 0 };
 
 describe('planTillReminders', () => {
   it('passes only vouchers the till would accept', () => {
@@ -64,4 +64,9 @@ it('uses the store names of saved vouchers', () => {
 it('switches several stores at once without touching the others', () => {
   expect(setMuted(['Lidl', 'Aldi'], ['Lidl', 'Biedronka'], true)).toEqual(['Aldi']);
   expect(setMuted(['Lidl', 'Aldi'], ['Lidl', 'Biedronka'], false)).toEqual(['Aldi', 'Lidl', 'Biedronka']);
+});
+
+it('keeps the delay within range and describes it', () => {
+  expect([20, 300, -5, 'x', undefined, 7.4].map(clampLeaveDelay)).toEqual([20, 180, 0, 0, 0, 7]);
+  expect([0, 20, 60, 65, 180].map(formatDelay)).toEqual(['Od razu', '20 s', '1 min', '1 min 5 s', '3 min']);
 });

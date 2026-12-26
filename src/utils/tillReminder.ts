@@ -22,15 +22,21 @@ export const TILL_VIBRATIONS = [
   { value: 'off', label: 'Wyłączona' },
 ] as const;
 
-/** Seconds between leaving the shop's app and the second reminder */
-export const LEAVE_DELAYS = [
-  { value: 0, label: 'Od razu' },
-  { value: 20, label: '20 s' },
-  { value: 60, label: '1 min' },
-  { value: 300, label: '5 min' },
-] as const;
+/** Longest time in seconds between leaving the shop's app and the second reminder */
+export const MAX_LEAVE_DELAY = 180;
 
-export type LeaveDelay = (typeof LEAVE_DELAYS)[number]['value'];
+/** Whole seconds within the range; 0 for anything that is not a number. */
+export function clampLeaveDelay(seconds: unknown): number {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return 0;
+  return Math.min(MAX_LEAVE_DELAY, Math.max(0, Math.round(seconds)));
+}
+
+export function formatDelay(seconds: number): string {
+  if (seconds === 0) return 'Od razu';
+  const min = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return [min && `${min} min`, s && `${s} s`].filter(Boolean).join(' ');
+}
 
 export type TillVibration = (typeof TILL_VIBRATIONS)[number]['value'];
 
@@ -41,7 +47,8 @@ export interface TillReminderSettings {
   vibration: TillVibration;
   /** Second reminder after leaving the shop's app */
   onLeave: boolean;
-  leaveDelay: LeaveDelay;
+  /** Seconds */
+  leaveDelay: number;
 }
 
 interface ShopReminder {
@@ -55,7 +62,7 @@ interface TillReminderPlugin {
     shops: ShopReminder[];
     vibration: TillVibration;
     onLeave: boolean;
-    leaveDelay: LeaveDelay;
+    leaveDelay: number;
   }): Promise<void>;
   previewVibration(options: { vibration: TillVibration }): Promise<void>;
   status(options: { apps: string[] }): Promise<{ allowed: boolean; installed: string[]; samsung: boolean }>;

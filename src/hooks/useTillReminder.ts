@@ -4,13 +4,12 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { useCallback, useEffect, useState } from 'react';
 import type { Voucher } from '../types/voucher';
 import {
-  LEAVE_DELAYS,
+  clampLeaveDelay,
   planTillReminders,
   setMuted,
   TILL_SHOPS,
   TILL_VIBRATIONS,
   TillReminder,
-  type LeaveDelay,
   type TillReminderSettings,
   type TillStore,
   type TillVibration,
@@ -25,7 +24,7 @@ function readSettings(): TillReminderSettings {
     if (typeof saved?.enabled !== 'boolean' || !Array.isArray(saved.muted)) return OFF;
     // Missing in settings saved before the choice existed
     const vibration = TILL_VIBRATIONS.find((v) => v.value === saved.vibration)?.value ?? OFF.vibration;
-    const leaveDelay = LEAVE_DELAYS.find((d) => d.value === saved.leaveDelay)?.value ?? OFF.leaveDelay;
+    const leaveDelay = clampLeaveDelay(saved.leaveDelay);
     return { enabled: saved.enabled, muted: saved.muted, vibration, onLeave: saved.onLeave === true, leaveDelay };
   } catch {
     return OFF;
@@ -103,7 +102,7 @@ export function useTillReminder(vouchers: Voucher[]) {
   };
 
   const setOnLeave = (onLeave: boolean) => save({ ...settings, onLeave });
-  const setLeaveDelay = (leaveDelay: LeaveDelay) => save({ ...settings, leaveDelay });
+  const setLeaveDelay = (leaveDelay: number) => save({ ...settings, leaveDelay });
 
   return { supported, settings, allowed, installed, samsung, error, setEnabled, setStores, setVibration, setOnLeave, setLeaveDelay };
 }

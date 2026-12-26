@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronDown } from 'lucide-react';
 import type { TillReminderState } from '../hooks/useTillReminder';
-import { LEAVE_DELAYS, TILL_SHOPS, TILL_VIBRATIONS, TillReminder } from '../utils/tillReminder';
+import { DelayRuler } from './DelayRuler';
+import { TILL_SHOPS, TILL_VIBRATIONS, TillReminder } from '../utils/tillReminder';
 
 const BUTTON =
   'min-h-[44px] px-4 py-2 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover transition-colors';
@@ -78,7 +79,7 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
         <div className="divide-y divide-line-soft border-t border-line-soft">
           <div>
             <label className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
-              <span id="till-leave">
+              <span>
                 <span className="block text-sm font-medium text-ink">Przypomnij jeszcze raz przy wyjściu</span>
                 <span className="block text-xs text-muted">
                   Gdy wyjdziesz z aplikacji sklepu lub zgasisz ekran, a kupon nadal jest aktywny.
@@ -93,9 +94,8 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
             </label>
             {settings.onLeave && (
               <div className="pb-3 space-y-2">
-                <Choice
-                  labelledBy="till-leave"
-                  options={LEAVE_DELAYS}
+                <DelayRuler
+                  label="Czas do drugiego przypomnienia"
                   value={settings.leaveDelay}
                   onChange={state.setLeaveDelay}
                 />
