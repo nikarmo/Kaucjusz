@@ -4,18 +4,20 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { useCallback, useEffect, useState } from 'react';
 import type { Voucher } from '../types/voucher';
 import {
+  LEAVE_DELAYS,
   planTillReminders,
   setMuted,
   TILL_SHOPS,
   TILL_VIBRATIONS,
   TillReminder,
+  type LeaveDelay,
   type TillReminderSettings,
   type TillStore,
   type TillVibration,
 } from '../utils/tillReminder';
 
 const SETTING_KEY = 'kaucjusz_till_reminder_v1';
-const OFF: TillReminderSettings = { enabled: false, muted: [], vibration: 'normal', onLeave: false };
+const OFF: TillReminderSettings = { enabled: false, muted: [], vibration: 'normal', onLeave: false, leaveDelay: 0 };
 
 function readSettings(): TillReminderSettings {
   try {
@@ -23,7 +25,8 @@ function readSettings(): TillReminderSettings {
     if (typeof saved?.enabled !== 'boolean' || !Array.isArray(saved.muted)) return OFF;
     // Missing in settings saved before the choice existed
     const vibration = TILL_VIBRATIONS.find((v) => v.value === saved.vibration)?.value ?? OFF.vibration;
-    return { enabled: saved.enabled, muted: saved.muted, vibration, onLeave: saved.onLeave === true };
+    const leaveDelay = LEAVE_DELAYS.find((d) => d.value === saved.leaveDelay)?.value ?? OFF.leaveDelay;
+    return { enabled: saved.enabled, muted: saved.muted, vibration, onLeave: saved.onLeave === true, leaveDelay };
   } catch {
     return OFF;
   }
@@ -64,8 +67,8 @@ export function useTillReminder(vouchers: Voucher[]) {
 
   useEffect(() => {
     if (!supported) return;
-    const { vibration, onLeave } = settings;
-    void TillReminder.sync({ shops: planTillReminders(vouchers, settings), vibration, onLeave }).catch(() => {});
+    const { vibration, onLeave, leaveDelay } = settings;
+    void TillReminder.sync({ shops: planTillReminders(vouchers, settings), vibration, onLeave, leaveDelay }).catch(() => {});
   }, [supported, settings, vouchers]);
 
   const save = (next: TillReminderSettings) => {
@@ -100,8 +103,9 @@ export function useTillReminder(vouchers: Voucher[]) {
   };
 
   const setOnLeave = (onLeave: boolean) => save({ ...settings, onLeave });
+  const setLeaveDelay = (leaveDelay: LeaveDelay) => save({ ...settings, leaveDelay });
 
-  return { supported, settings, allowed, installed, samsung, error, setEnabled, setStores, setVibration, setOnLeave };
+  return { supported, settings, allowed, installed, samsung, error, setEnabled, setStores, setVibration, setOnLeave, setLeaveDelay };
 }
 
 export type TillReminderState = ReturnType<typeof useTillReminder>;

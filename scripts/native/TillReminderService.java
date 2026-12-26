@@ -2,6 +2,7 @@ package pl.kaucjusz.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -10,6 +11,8 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import androidx.core.app.NotificationCompat;
@@ -33,6 +36,13 @@ public class TillReminderService extends AccessibilityService {
 
     private final TillVisit visit = new TillVisit();
     private String homeApp;
+    /** App left a moment ago, waiting for its second reminder */
+    private String waitingApp;
+    private final AlarmManager.OnAlarmListener waitOver = () -> {
+        String app = waitingApp;
+        waitingApp = null;
+        if (app != null) remind(app, true);
+    };
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -49,6 +59,7 @@ public class TillReminderService extends AccessibilityService {
     @Override
     public void onDestroy() {
         unregisterReceiver(screenOff);
+        stopWaiting();
         super.onDestroy();
     }
 
@@ -74,6 +85,7 @@ public class TillReminderService extends AccessibilityService {
             leave();
             return;
         }
+        if (app.equals(waitingApp)) stopWaiting();
         long now = SystemClock.elapsedRealtime();
         if (visit.isNew(app, now) && remind(app, false)) visit.reminded(app, now);
     }
@@ -81,7 +93,29 @@ public class TillReminderService extends AccessibilityService {
     /** A voucher marked as redeemed in the meantime is no longer on the saved list. */
     private void leave() {
         String app = visit.ended(SystemClock.elapsedRealtime());
-        if (app != null && TillReminderPlugin.savedOnLeave(this)) remind(app, true);
+        if (app == null || !TillReminderPlugin.savedOnLeave(this)) return;
+        long delay = TillReminderPlugin.savedLeaveDelay(this) * 1000L;
+        if (delay <= 0) {
+            remind(app, true);
+            return;
+        }
+        stopWaiting();
+        waitingApp = app;
+        // An alarm, as an ordinary timer stands still while the phone sleeps with the screen off
+        AlarmManager alarms = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+        long at = SystemClock.elapsedRealtime() + delay;
+        Handler handler = new Handler(Looper.getMainLooper());
+        try {
+            alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, "till-leave", waitOver, handler);
+        } catch (SecurityException e) {
+            // Some Android versions want a separate permission for exact alarms; this one may be late
+            alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, "till-leave", waitOver, handler);
+        }
+    }
+
+    private void stopWaiting() {
+        waitingApp = null;
+        ((AlarmManager) getSystemService(Context.ALARM_SERVICE)).cancel(waitOver);
     }
 
     @Override

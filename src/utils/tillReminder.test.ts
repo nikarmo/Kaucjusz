@@ -15,7 +15,7 @@ const v = (store: string, patch: Partial<Voucher> = {}): Voucher => ({
   status: 'active',
   ...patch,
 });
-const on = { enabled: true, muted: [], vibration: 'normal' as const, onLeave: false };
+const on = { enabled: true, muted: [], vibration: 'normal' as const, onLeave: false, leaveDelay: 0 as const };
 
 describe('planTillReminders', () => {
   it('passes only vouchers the till would accept', () => {

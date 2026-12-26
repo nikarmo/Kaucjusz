@@ -1,10 +1,37 @@
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronDown } from 'lucide-react';
 import type { TillReminderState } from '../hooks/useTillReminder';
-import { TILL_SHOPS, TILL_VIBRATIONS, TillReminder } from '../utils/tillReminder';
+import { LEAVE_DELAYS, TILL_SHOPS, TILL_VIBRATIONS, TillReminder } from '../utils/tillReminder';
 
 const BUTTON =
   'min-h-[44px] px-4 py-2 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover transition-colors';
+
+interface ChoiceProps<T> {
+  labelledBy: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}
+
+function Choice<T extends string | number>({ labelledBy, options, value, onChange }: ChoiceProps<T>) {
+  return (
+    <div role="group" aria-labelledby={labelledBy} className="flex p-1 rounded-xl bg-track">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={`flex-1 min-h-[44px] px-1 rounded-lg text-xs font-medium transition-colors ${
+            value === option.value ? 'bg-segment text-ink shadow-xs' : 'text-muted'
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** Switches for the reminder shown when a shop's app is opened. */
 export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state }) => {
@@ -37,41 +64,47 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
           <p id="till-vibration" className="text-sm font-medium text-ink">
             Wibracja
           </p>
-          <div role="group" aria-labelledby="till-vibration" className="flex p-1 rounded-xl bg-track">
-            {TILL_VIBRATIONS.map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={settings.vibration === value}
-                onClick={() => state.setVibration(value)}
-                className={`flex-1 min-h-[44px] px-1 rounded-lg text-xs font-medium transition-colors ${
-                  settings.vibration === value ? 'bg-segment text-ink shadow-xs' : 'text-muted'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Choice
+            labelledBy="till-vibration"
+            options={TILL_VIBRATIONS}
+            value={settings.vibration}
+            onChange={state.setVibration}
+          />
           <p className="text-xs text-muted">Zwykła działa według ustawień telefonu.</p>
         </div>
       )}
 
       {settings.enabled && (
         <div className="divide-y divide-line-soft border-t border-line-soft">
-          <label className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
-            <span>
-              <span className="block text-sm font-medium text-ink">Przypomnij jeszcze raz przy wyjściu</span>
-              <span className="block text-xs text-muted">
-                Gdy wyjdziesz z aplikacji sklepu lub zgasisz ekran, a kupon nadal jest aktywny.
+          <div>
+            <label className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+              <span id="till-leave">
+                <span className="block text-sm font-medium text-ink">Przypomnij jeszcze raz przy wyjściu</span>
+                <span className="block text-xs text-muted">
+                  Gdy wyjdziesz z aplikacji sklepu lub zgasisz ekran, a kupon nadal jest aktywny.
+                </span>
               </span>
-            </span>
-            <input
-              type="checkbox"
-              checked={settings.onLeave}
-              onChange={(e) => state.setOnLeave(e.target.checked)}
-              className="w-6 h-6 shrink-0 accent-brand-ink"
-            />
-          </label>
+              <input
+                type="checkbox"
+                checked={settings.onLeave}
+                onChange={(e) => state.setOnLeave(e.target.checked)}
+                className="w-6 h-6 shrink-0 accent-brand-ink"
+              />
+            </label>
+            {settings.onLeave && (
+              <div className="pb-3 space-y-2">
+                <Choice
+                  labelledBy="till-leave"
+                  options={LEAVE_DELAYS}
+                  value={settings.leaveDelay}
+                  onChange={state.setLeaveDelay}
+                />
+                {settings.leaveDelay > 0 && (
+                  <p className="text-xs text-muted">Powrót do aplikacji sklepu przerywa odliczanie.</p>
+                )}
+              </div>
+            )}
+          </div>
           {shown.length > 0 && (
             <div className="flex items-center justify-between gap-4">
               <button

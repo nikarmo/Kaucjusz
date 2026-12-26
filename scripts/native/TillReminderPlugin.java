@@ -23,6 +23,7 @@ public class TillReminderPlugin extends Plugin {
     private static final String SHOPS = "shops";
     private static final String VIBRATION = "vibration";
     private static final String ON_LEAVE = "onLeave";
+    private static final String LEAVE_DELAY = "leaveDelay";
 
     static String savedShops(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SHOPS, "[]");
@@ -36,7 +37,12 @@ public class TillReminderPlugin extends Plugin {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ON_LEAVE, false);
     }
 
-    /** { vibration, onLeave, shops: [{ app, store, vouchers: [{ grosze, expires }] }] }; an empty list means turned off. */
+    /** Seconds */
+    static int savedLeaveDelay(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(LEAVE_DELAY, 0);
+    }
+
+    /** { vibration, onLeave, leaveDelay, shops: [{ app, store, vouchers: [{ grosze, expires }] }] }; an empty list means turned off. */
     @PluginMethod
     public void sync(PluginCall call) {
         JSArray shops = call.getArray(SHOPS, new JSArray());
@@ -44,6 +50,7 @@ public class TillReminderPlugin extends Plugin {
             .putString(SHOPS, shops.toString())
             .putString(VIBRATION, call.getString(VIBRATION))
             .putBoolean(ON_LEAVE, Boolean.TRUE.equals(call.getBoolean(ON_LEAVE, false)))
+            .putInt(LEAVE_DELAY, call.getInt(LEAVE_DELAY, 0))
             .apply();
         call.resolve();
     }
