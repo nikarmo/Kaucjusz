@@ -129,8 +129,8 @@ public class TillReminderService extends AccessibilityService {
         // Ids of the expiry reminders are small numbers
         notifications.notify(900_000 + index, new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_till_reminder)
-            .setContentTitle(TillReminderText.title(store, count, grosze))
-            .setContentText("Dotknij, aby pokazać przy kasie.")
+            .setContentTitle(TillReminderText.title(count, grosze))
+            .setContentText(TillReminderText.body(store, count))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(tap)
             .setAutoCancel(true)
