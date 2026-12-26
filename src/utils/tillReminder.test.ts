@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Voucher } from '../types/voucher';
-import { planTillReminders, readTillAddress, TILL_SHOPS, TILL_VIBRATIONS } from './tillReminder';
+import { STORE_PRESETS } from './voucherParser';
+import { planTillReminders, readTillAddress, setMuted, TILL_SHOPS, TILL_VIBRATIONS } from './tillReminder';
 
 const v = (store: string, patch: Partial<Voucher> = {}): Voucher => ({
   id: store,
@@ -19,18 +20,22 @@ const on = { enabled: true, muted: [], vibration: 'normal' as const, onLeave: fa
 describe('planTillReminders', () => {
   it('passes only vouchers the till would accept', () => {
     const plan = planTillReminders(
-      [v('Lidl'), v('Lidl', { status: 'redeemed' }), v('Lidl', { expiresAt: '2020-01-01' }), v('Aldi')],
+      [v('Lidl'), v('Lidl', { status: 'redeemed' }), v('Lidl', { expiresAt: '2020-01-01' }), v('Dino')],
       on
     );
-    expect(plan).toEqual([
-      { app: 'com.lidl.eci.lidlplus', store: 'Lidl', vouchers: [{ grosze: 280, expires: '2999-01-02' }] },
-      { app: 'pl.jmpolska.clos0.mojabiedronka', store: 'Biedronka', vouchers: [] },
-    ]);
+    expect(plan.find((s) => s.store === 'Lidl')).toEqual({
+      app: 'com.lidl.eci.lidlplus',
+      store: 'Lidl',
+      vouchers: [{ grosze: 280, expires: '2999-01-02' }],
+    });
+    expect(plan.find((s) => s.store === 'Biedronka')?.vouchers).toEqual([]);
   });
 
   it('passes nothing when turned off, and skips muted stores', () => {
     expect(planTillReminders([v('Lidl')], { ...on, enabled: false })).toEqual([]);
-    expect(planTillReminders([v('Lidl')], { ...on, muted: ['Lidl'] }).map((s) => s.store)).toEqual(['Biedronka']);
+    const stores = planTillReminders([v('Lidl')], { ...on, muted: ['Lidl'] }).map((s) => s.store);
+    expect(stores).toContain('Biedronka');
+    expect(stores).not.toContain('Lidl');
   });
 });
 
@@ -49,4 +54,14 @@ it('offers the same vibrations as the Android service', () => {
   const java = readFileSync('scripts/native/TillVibration.java', 'utf8');
   const names = [...java.matchAll(/^ {4}([A-Z]+)\("till/gm)].map((m) => m[1].toLowerCase());
   expect(names.sort()).toEqual(TILL_VIBRATIONS.map((v) => v.value as string).sort());
+});
+
+it('uses the store names of saved vouchers', () => {
+  const known = STORE_PRESETS.map((s) => s.name);
+  for (const { store } of TILL_SHOPS) expect(known).toContain(store);
+});
+
+it('switches several stores at once without touching the others', () => {
+  expect(setMuted(['Lidl', 'Aldi'], ['Lidl', 'Biedronka'], true)).toEqual(['Aldi']);
+  expect(setMuted(['Lidl', 'Aldi'], ['Lidl', 'Biedronka'], false)).toEqual(['Aldi', 'Lidl', 'Biedronka']);
 });

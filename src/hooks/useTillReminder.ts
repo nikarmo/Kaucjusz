@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Voucher } from '../types/voucher';
 import {
   planTillReminders,
+  setMuted,
   TILL_SHOPS,
   TILL_VIBRATIONS,
   TillReminder,
@@ -88,11 +89,8 @@ export function useTillReminder(vouchers: Voucher[]) {
     save({ ...settings, enabled });
   };
 
-  const setStore = (store: TillStore, on: boolean) =>
-    save({
-      ...settings,
-      muted: on ? settings.muted.filter((s) => s !== store) : [...settings.muted.filter((s) => s !== store), store],
-    });
+  const setStores = (stores: TillStore[], on: boolean) =>
+    save({ ...settings, muted: setMuted(settings.muted, stores, on) });
 
   const setVibration = (vibration: TillVibration) => {
     save({ ...settings, vibration });
@@ -101,7 +99,7 @@ export function useTillReminder(vouchers: Voucher[]) {
 
   const setOnLeave = (onLeave: boolean) => save({ ...settings, onLeave });
 
-  return { supported, settings, allowed, installed, error, setEnabled, setStore, setVibration, setOnLeave };
+  return { supported, settings, allowed, installed, error, setEnabled, setStores, setVibration, setOnLeave };
 }
 
 export type TillReminderState = ReturnType<typeof useTillReminder>;

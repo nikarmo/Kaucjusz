@@ -4,8 +4,12 @@ import { getVoucherExpiryInfo } from './voucherParser';
 
 /** Loyalty apps opened at the till; also listed in scripts/native/res/xml/till_reminder_service.xml */
 export const TILL_SHOPS = [
-  { store: 'Lidl', app: 'com.lidl.eci.lidlplus', appName: 'Lidl Plus' },
+  { store: 'Aldi', app: 'pl.aldi.android', appName: 'Aldi' },
   { store: 'Biedronka', app: 'pl.jmpolska.clos0.mojabiedronka', appName: 'Biedronka' },
+  { store: 'Carrefour', app: 'pl.carrefour.carrefourmobile', appName: 'Mój Carrefour' },
+  { store: 'Kaufland', app: 'com.kaufland.Kaufland', appName: 'Kaufland' },
+  { store: 'Lidl', app: 'com.lidl.eci.lidlplus', appName: 'Lidl Plus' },
+  { store: 'Żabka', app: 'pl.zabka.apb2c', appName: 'Żappka' },
 ] as const;
 
 export type TillStore = (typeof TILL_SHOPS)[number]['store'];
@@ -44,6 +48,12 @@ interface TillReminderPlugin {
 }
 
 export const TillReminder = registerPlugin<TillReminderPlugin>('TillReminder');
+
+/** Switches the given stores and leaves the others, also those whose apps are not installed, as they were. */
+export function setMuted(muted: TillStore[], stores: TillStore[], on: boolean): TillStore[] {
+  const others = muted.filter((s) => !stores.includes(s));
+  return on ? others : [...others, ...stores];
+}
 
 /** Vouchers of the store that the till would still accept. */
 export function usableVouchers(vouchers: Voucher[], store: string): Voucher[] {

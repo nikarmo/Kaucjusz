@@ -6,9 +6,13 @@ import { TILL_SHOPS, TILL_VIBRATIONS, TillReminder } from '../utils/tillReminder
 const BUTTON =
   'min-h-[44px] px-4 py-2 rounded-xl border border-line-strong bg-surface text-sm font-medium text-ink hover:bg-surface-hover transition-colors';
 
-/** Switches for the reminder shown when Lidl Plus or Biedronka is opened. */
+/** Switches for the reminder shown when a shop's app is opened. */
 export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state }) => {
   const { settings, allowed, installed, error } = state;
+  // Until the phone answers which apps it has, nothing is hidden
+  const shown = TILL_SHOPS.filter((s) => allowed === null || installed.includes(s.app));
+  const missing = TILL_SHOPS.filter((s) => !shown.includes(s));
+  const active = shown.filter((s) => !settings.muted.includes(s.store));
   return (
     <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
       <label className="flex items-center justify-between gap-4 min-h-[44px]">
@@ -29,23 +33,61 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
 
       {settings.enabled && (
         <div className="divide-y divide-line-soft border-t border-line-soft">
-          {TILL_SHOPS.map(({ store, app, appName }) => (
-            <label key={store} className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
+          {shown.length > 1 && (
+            <label className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
               <span>
-                <span className="block text-sm font-medium text-ink">{store}</span>
+                <span className="block text-sm font-semibold text-ink">Wszystkie sklepy</span>
                 <span className="block text-xs text-muted">
-                  Aplikacja {appName}
-                  {allowed !== null && !installed.includes(app) && ': nie ma jej na tym telefonie'}
+                  {active.length} z {shown.length} włączone
                 </span>
               </span>
               <input
                 type="checkbox"
+                ref={(box) => {
+                  if (box) box.indeterminate = active.length > 0 && active.length < shown.length;
+                }}
+                checked={active.length === shown.length}
+                onChange={() =>
+                  state.setStores(
+                    shown.map((s) => s.store),
+                    active.length < shown.length
+                  )
+                }
+                className="w-6 h-6 shrink-0 accent-brand-ink"
+              />
+            </label>
+          )}
+          {shown.map(({ store, appName }) => (
+            <label
+              key={store}
+              className={`flex items-center justify-between gap-4 min-h-[48px] py-1.5 ${shown.length > 1 ? 'pl-4' : ''}`}
+            >
+              <span>
+                <span className="block text-sm font-medium text-ink">{store}</span>
+                <span className="block text-xs text-muted">Aplikacja {appName}</span>
+              </span>
+              <input
+                type="checkbox"
                 checked={!settings.muted.includes(store)}
-                onChange={(e) => state.setStore(store, e.target.checked)}
+                onChange={(e) => state.setStores([store], e.target.checked)}
                 className="w-6 h-6 shrink-0 accent-brand-ink"
               />
             </label>
           ))}
+          {shown.length === 0 && (
+            <p className="py-3 text-sm text-ink">Nie masz na telefonie aplikacji żadnego z obsługiwanych sklepów.</p>
+          )}
+          {missing.length > 0 && (
+            <details className="text-xs text-muted">
+              <summary className="min-h-[44px] flex items-center cursor-pointer font-medium text-brand-ink">
+                Pokaż sklepy bez aplikacji na telefonie ({missing.length})
+              </summary>
+              <p className="pb-3 leading-relaxed">
+                {missing.map((s) => (s.store === s.appName ? s.store : `${s.store} (${s.appName})`)).join(', ')}. Po
+                zainstalowaniu aplikacji sklep sam pojawi się na liście.
+              </p>
+            </details>
+          )}
           <label className="flex items-center justify-between gap-4 min-h-[48px] py-1.5">
             <span>
               <span className="block text-sm font-medium text-ink">Przypomnij jeszcze raz przy wyjściu</span>
