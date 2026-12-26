@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronDown } from 'lucide-react';
 import type { TillReminderState } from '../hooks/useTillReminder';
-import { DelayRuler } from './DelayRuler';
+import { DelayPicker } from './DelayPicker';
 import { TILL_SHOPS, TILL_VIBRATIONS, TillReminder } from '../utils/tillReminder';
 
 const BUTTON =
@@ -94,7 +94,7 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
             </label>
             {settings.onLeave && (
               <div className="pb-3 space-y-2">
-                <DelayRuler
+                <DelayPicker
                   label="Czas do drugiego przypomnienia"
                   value={settings.leaveDelay}
                   onChange={state.setLeaveDelay}
