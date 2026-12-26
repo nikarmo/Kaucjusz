@@ -95,7 +95,7 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
             {settings.onLeave && (
               <div className="pb-3 space-y-2">
                 <DelayPicker
-                  label="Czas do drugiego przypomnienia"
+                  label="Po jakim czasie od wyjścia przypomnieć?"
                   value={settings.leaveDelay}
                   onChange={state.setLeaveDelay}
                 />

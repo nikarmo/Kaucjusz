@@ -79,11 +79,12 @@ export const DelayPicker: React.FC<DelayPickerProps> = ({ label, value, onChange
   const step = (seconds: number) => setShown((s) => clampLeaveDelay(s + seconds));
 
   return (
-    <div role="group" aria-label={label} className="space-y-3">
+    <div role="group" aria-label={label} className="space-y-3 pt-1">
+      <p className="text-sm font-medium text-ink">{label}</p>
       <div className="flex items-center justify-between gap-3">
         <StepButton label="Sekunda mniej" icon={Minus} onStep={(size) => step(-size)} />
         <output aria-live="polite" className="font-mono tabular-nums text-xl font-semibold text-ink">
-          {formatDelay(shown)}
+          {shown === 0 ? formatDelay(0) : `po ${formatDelay(shown)}`}
         </output>
         <StepButton label="Sekunda więcej" icon={Plus} onStep={step} />
       </div>
