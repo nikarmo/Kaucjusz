@@ -8,7 +8,7 @@ const BUTTON =
 
 /** Switches for the reminder shown when a shop's app is opened. */
 export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state }) => {
-  const { settings, allowed, installed, error } = state;
+  const { settings, allowed, installed, samsung, error } = state;
   const [open, setOpen] = useState(false);
   // Until the phone answers which apps it has, nothing is hidden
   const shown = TILL_SHOPS.filter((s) => allowed === null || installed.includes(s.app));
@@ -151,8 +151,7 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
         <div className="rounded-xl bg-warn-soft border border-warn-line text-warn text-xs leading-relaxed p-3.5 space-y-2.5">
           <p className="font-semibold">Został jeszcze jeden krok: zgoda w telefonie</p>
           <p>
-            W ustawieniach ułatwień dostępu znajdź „Kaucjusz: kupony przy kasie” (na Samsungu w „Zainstalowane
-            aplikacje”) i włącz. Kaucjusz dowie się tylko, że otwarto jedną z tych aplikacji albo ekran główny. Nie widzi ich treści.
+            W ustawieniach ułatwień dostępu znajdź „Kaucjusz: kupony przy kasie”{samsung && ' (w „Zainstalowane aplikacje”)'} i włącz. Kaucjusz dowie się tylko, że otwarto jedną z tych aplikacji albo ekran główny. Nie widzi ich treści.
           </p>
           <button type="button" onClick={() => void TillReminder.openAccessibilitySettings()} className={BUTTON}>
             Otwórz ułatwienia dostępu
@@ -189,23 +188,25 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
         </p>
       )}
 
-      <details className="text-xs text-muted border-t border-line-soft">
-        <summary className="min-h-[44px] flex items-center cursor-pointer font-medium text-brand-ink">
-          Bez tej zgody: procedura na Samsungu
-        </summary>
-        <div className="pb-1 space-y-2 leading-relaxed">
-          <p>Telefon może sam otwierać Kaucjusza razem z aplikacją sklepu:</p>
-          <ol className="list-decimal pl-4 space-y-1">
-            <li>Otwórz Ustawienia → „Tryby i procedury” → „Procedury” i dotknij +.</li>
-            <li>W „Jeśli” wybierz otwarcie aplikacji i zaznacz aplikacje sklepów.</li>
-            <li>W „Wtedy” wybierz otwarcie aplikacji i wskaż Kaucjusza.</li>
-            <li>Zapisz i wyłącz przypomnienie w tej karcie, żeby nie działały oba naraz.</li>
-          </ol>
-          <p>
-            Procedura nie wie, czy masz kupon, więc otworzy Kaucjusza za każdym razem. Nazwy w menu mogą się trochę różnić.
-          </p>
-        </div>
-      </details>
+      {samsung && (
+        <details className="text-xs text-muted border-t border-line-soft">
+          <summary className="min-h-[44px] flex items-center cursor-pointer font-medium text-brand-ink">
+            Bez tej zgody: procedura Samsunga
+          </summary>
+          <div className="pb-1 space-y-2 leading-relaxed">
+            <p>Telefon może sam otwierać Kaucjusza razem z aplikacją sklepu:</p>
+            <ol className="list-decimal pl-4 space-y-1">
+              <li>Otwórz Ustawienia → „Tryby i procedury” → „Procedury” i dotknij +.</li>
+              <li>W „Jeśli” wybierz otwarcie aplikacji i zaznacz aplikacje sklepów.</li>
+              <li>W „Wtedy” wybierz otwarcie aplikacji i wskaż Kaucjusza.</li>
+              <li>Zapisz i wyłącz przypomnienie w tej karcie, żeby nie działały oba naraz.</li>
+            </ol>
+            <p>
+              Procedura nie wie, czy masz kupon, więc otworzy Kaucjusza za każdym razem. Nazwy w menu mogą się trochę różnić.
+            </p>
+          </div>
+        </details>
+      )}
     </section>
   );
 };

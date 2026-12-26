@@ -35,6 +35,7 @@ export function useTillReminder(vouchers: Voucher[]) {
   const [settings, setSettings] = useState(readSettings);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [installed, setInstalled] = useState<string[]>([]);
+  const [samsung, setSamsung] = useState(false);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
@@ -42,6 +43,7 @@ export function useTillReminder(vouchers: Voucher[]) {
       const status = await TillReminder.status({ apps: TILL_SHOPS.map((s) => s.app) });
       setAllowed(status.allowed);
       setInstalled(status.installed);
+      setSamsung(status.samsung);
     } catch {
       setAllowed(null);
     }
@@ -99,7 +101,7 @@ export function useTillReminder(vouchers: Voucher[]) {
 
   const setOnLeave = (onLeave: boolean) => save({ ...settings, onLeave });
 
-  return { supported, settings, allowed, installed, error, setEnabled, setStores, setVibration, setOnLeave };
+  return { supported, settings, allowed, installed, samsung, error, setEnabled, setStores, setVibration, setOnLeave };
 }
 
 export type TillReminderState = ReturnType<typeof useTillReminder>;

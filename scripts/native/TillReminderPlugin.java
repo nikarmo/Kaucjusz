@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -54,7 +55,7 @@ public class TillReminderPlugin extends Plugin {
         call.resolve();
     }
 
-    /** { apps: string[] } -> { allowed: boolean, installed: string[] } */
+    /** { apps: string[] } -> { allowed: boolean, installed: string[], samsung: boolean } */
     @PluginMethod
     public void status(PluginCall call) {
         JSArray installed = new JSArray();
@@ -68,7 +69,10 @@ public class TillReminderPlugin extends Plugin {
                 // Not on this phone
             }
         }
-        call.resolve(new JSObject().put("allowed", isAllowed()).put("installed", installed));
+        call.resolve(new JSObject()
+            .put("allowed", isAllowed())
+            .put("installed", installed)
+            .put("samsung", "samsung".equalsIgnoreCase(Build.MANUFACTURER)));
     }
 
     @PluginMethod

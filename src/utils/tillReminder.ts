@@ -42,7 +42,7 @@ interface ShopReminder {
 interface TillReminderPlugin {
   sync(options: { shops: ShopReminder[]; vibration: TillVibration; onLeave: boolean }): Promise<void>;
   previewVibration(options: { vibration: TillVibration }): Promise<void>;
-  status(options: { apps: string[] }): Promise<{ allowed: boolean; installed: string[] }>;
+  status(options: { apps: string[] }): Promise<{ allowed: boolean; installed: string[]; samsung: boolean }>;
   openAccessibilitySettings(): Promise<void>;
   openAppInfo(): Promise<void>;
 }
