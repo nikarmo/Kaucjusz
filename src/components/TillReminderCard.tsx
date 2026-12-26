@@ -188,10 +188,10 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
         </p>
       )}
 
-      {samsung && (
+      {samsung && settings.enabled && allowed === false && (
         <details className="text-xs text-muted border-t border-line-soft">
           <summary className="min-h-[44px] flex items-center cursor-pointer font-medium text-brand-ink">
-            Bez tej zgody: procedura Samsunga
+            Nie chcesz dawać zgody? Użyj procedury Samsunga
           </summary>
           <div className="pb-1 space-y-2 leading-relaxed">
             <p>Telefon może sam otwierać Kaucjusza razem z aplikacją sklepu:</p>
