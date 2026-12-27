@@ -26,9 +26,10 @@ Wersja na Androida dodatkowo przypomina o kończących się kuponach. Może też
 
 ## Prywatność
 
-- Kupony zostają na Twoim urządzeniu. Nie ma konta, reklam ani śledzenia.
+- Kupony zostają na Twoim urządzeniu. Nie ma konta, reklam ani śledzenia osób.
 - Zdjęcia paragonów odczytuje sam telefon, nie żaden serwer. Kaucjusz ich nie przechowuje.
 - Strona i APK są na GitHubie, więc GitHub, jak każdy hosting, widzi adres IP przy ich pobieraniu. Wersja na Androida łączy się z nim też, żeby sprawdzić aktualizacje.
+- Strona liczy otwarcia w serwisie [GoatCounter](https://www.goatcounter.com): najwyżej raz dziennie wysyła sygnał „ktoś otworzył Kaucjusza”, a przy pierwszym otwarciu i raz w miesiącu dodatkowy. Nie ma w nim identyfikatora, ciasteczek ani niczego o kuponach, choć serwer, jak każdy, widzi przy połączeniu adres IP i rodzaj przeglądarki. Można to wyłączyć w zakładce „Aplikacja”, a przeglądarki z włączonym „Nie śledź” są pomijane. Aplikacja z APK niczego nie liczy.
 - Android może dołączyć dane aplikacji do kopii zapasowej telefonu na Twoim koncie Google.
 - **Aparat** służy tylko do skanowania.
 - **Ułatwienia dostępu** są potrzebne tylko do przypomnienia przy kasie, domyślnie wyłączonego. Kaucjusz dowiaduje się wtedy, że otwarto jedną z wymienionych aplikacji sklepów albo ekran główny. Nie widzi ich treści.
