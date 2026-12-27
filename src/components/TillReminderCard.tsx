@@ -100,7 +100,7 @@ export const TillReminderCard: React.FC<{ state: TillReminderState }> = ({ state
                   onChange={state.setLeaveDelay}
                 />
                 {settings.leaveDelay > 0 && (
-                  <p className="text-xs text-muted">Powrót do aplikacji sklepu lub otwarcie Kaucjusza przerywa odliczanie.</p>
+                  <p className="text-xs text-muted">Powrót do aplikacji sklepu przerywa odliczanie. Gdy otworzysz Kaucjusza, ruszy ono od nowa po wyjściu z niego.</p>
                 )}
               </div>
             )}

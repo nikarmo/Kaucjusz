@@ -38,9 +38,15 @@ public class TillReminderPlugin extends Plugin {
     }
 
     @Override
-    protected void handleOnResume() {
-        super.handleOnResume();
+    protected void handleOnStart() {
+        super.handleOnStart();
         TillReminderService.onKaucjuszOpened();
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        TillReminderService.onKaucjuszClosed();
     }
 
     /** Seconds */

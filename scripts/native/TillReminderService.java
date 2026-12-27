@@ -43,20 +43,24 @@ public class TillReminderService extends AccessibilityService {
     private final AlarmManager.OnAlarmListener waitOver = () -> {
         String app = waitingApp;
         waitingApp = null;
-        if (app != null) remind(app, true);
+        if (app != null) remindAgain(app);
     };
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            leave();
+            startWaiting(visit.left(SystemClock.elapsedRealtime()));
         }
     };
 
-    /** Whoever has Kaucjusz open remembers about the voucher. */
+    /** Whoever has Kaucjusz open remembers about the voucher; the wait starts again after closing it. */
     static void onKaucjuszOpened() {
         if (running == null) return;
-        running.visit.sawVouchers();
+        running.visit.kaucjuszOpened();
         running.stopWaiting();
+    }
+
+    static void onKaucjuszClosed() {
+        if (running != null) running.startWaiting(running.visit.kaucjuszClosed());
     }
 
     @Override
@@ -93,7 +97,7 @@ public class TillReminderService extends AccessibilityService {
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.getPackageName() == null) return;
         String app = event.getPackageName().toString();
         if (app.equals(homeApp)) {
-            leave();
+            startWaiting(visit.left(SystemClock.elapsedRealtime()));
             return;
         }
         if (app.equals(waitingApp)) stopWaiting();
@@ -101,13 +105,16 @@ public class TillReminderService extends AccessibilityService {
         if (visit.isNew(app, now) && remind(app, false)) visit.reminded(app, now);
     }
 
-    /** A voucher marked as redeemed in the meantime is no longer on the saved list. */
-    private void leave() {
-        String app = visit.ended(SystemClock.elapsedRealtime());
-        if (app == null || !TillReminderPlugin.savedOnLeave(this)) return;
+    private void startWaiting(String app) {
+        // Leaving is reported several times: by the home screen, the screen turned off and Kaucjusz
+        if (app == null || app.equals(waitingApp)) return;
+        if (!TillReminderPlugin.savedOnLeave(this)) {
+            visit.finished(app);
+            return;
+        }
         long delay = TillReminderPlugin.savedLeaveDelay(this) * 1000L;
         if (delay <= 0) {
-            remind(app, true);
+            remindAgain(app);
             return;
         }
         stopWaiting();
@@ -122,6 +129,12 @@ public class TillReminderService extends AccessibilityService {
             // Some Android versions want a separate permission for exact alarms; this one may be late
             alarms.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, "till-leave", waitOver, handler);
         }
+    }
+
+    /** A voucher marked as redeemed in the meantime is no longer on the saved list. */
+    private void remindAgain(String app) {
+        visit.finished(app);
+        remind(app, true);
     }
 
     private void stopWaiting() {
