@@ -1,0 +1,61 @@
+# Kaucjusz
+
+Kupony z butelkomatów w jednym miejscu. Skanujesz paragon z automatu, a przy kasie pokazujesz kod z telefonu.
+
+**[Otwórz Kaucjusza w przeglądarce](https://nikarmo.github.io/Kaucjusz/)** · [Pobierz APK na Androida](https://nikarmo.github.io/Kaucjusz/Kaucjusz.apk)
+
+| Lista kuponów | Kod do kasy | Przypomnienia |
+|---|---|---|
+| ![Lista kuponów z kwotami i terminami](docs/kupony.png) | ![Kod kreskowy na pełnym ekranie](docs/kasa.png) | ![Ustawienia przypomnienia przy kasie](docs/przypomnienie.png) |
+
+## Co potrafi
+
+- odczytuje kod, sklep, kwotę i datę z aparatu albo ze zdjęcia, także bez internetu,
+- pilnuje terminów ważności i pokazuje, ile pieniędzy czeka na odbiór,
+- pokazuje kod na pełnym ekranie, gotowy dla kasy,
+- udostępnia kupon linkiem lub obrazkiem,
+- podsumowuje zwroty w każdym miesiącu.
+
+Wersja na Androida dodatkowo przypomina o kończących się kuponach. Może też przypomnieć o kuponie, gdy przy kasie otworzysz aplikację sklepu: Aldi, Biedronka, Carrefour, Kaufland, Lidl lub Żabka.
+
+## Jak zainstalować
+
+- **Android, strona:** otwórz [stronę](https://nikarmo.github.io/Kaucjusz/) w Chrome i dotknij „Zainstaluj”.
+- **Android, APK:** pobierz [Kaucjusz.apk](https://nikarmo.github.io/Kaucjusz/Kaucjusz.apk) i zezwól na instalację z tego źródła. Android ostrzega tak przy każdej aplikacji spoza Sklepu Play. Wymaga Androida 8 lub nowszego, a o nowych wersjach powie sama aplikacja.
+- **iPhone:** otwórz [stronę](https://nikarmo.github.io/Kaucjusz/) w Safari, dotknij „Udostępnij” i „Do ekranu początkowego”.
+
+## Prywatność
+
+- Kupony zostają na Twoim urządzeniu. Nie ma konta, reklam ani śledzenia.
+- Zdjęcia paragonów odczytuje sam telefon, nie żaden serwer. Kaucjusz ich nie przechowuje.
+- Strona i APK są na GitHubie, więc GitHub, jak każdy hosting, widzi adres IP przy ich pobieraniu. Wersja na Androida łączy się z nim też, żeby sprawdzić aktualizacje.
+- Android może dołączyć dane aplikacji do kopii zapasowej telefonu na Twoim koncie Google.
+- **Aparat** służy tylko do skanowania.
+- **Ułatwienia dostępu** są potrzebne tylko do przypomnienia przy kasie, domyślnie wyłączonego. Kaucjusz dowiaduje się wtedy, że otwarto jedną z wymienionych aplikacji sklepów albo ekran główny. Nie widzi ich treści.
+
+## Zrób kopię kuponów
+
+Kupony są tylko w Twoim telefonie. Po odinstalowaniu aplikacji, wyczyszczeniu danych przeglądarki lub zgubieniu telefonu przepadną. W zakładce „Aplikacja” jest „Kopia JSON”, a „Import JSON” przywraca z niej kupony.
+
+## Zgłaszanie problemów
+
+[Opisz problem lub pomysł](https://github.com/nikarmo/Kaucjusz/issues/new?template=problem.yml). Zgłoszenia są publiczne, więc **zasłoń na zdjęciach kod kreskowy i numer kuponu**, bo każdy mógłby go użyć.
+
+Odczyt sprawdziliśmy dotąd na prawdziwych paragonach z Aldi, Biedronki i Lidla, dlatego zdjęcia z innych sklepów są szczególnie pomocne. Kaucjusz podpowiada typowy termin ważności, ale rozstrzyga to, co wydrukowano na kuponie.
+
+## Dla programistów
+
+React, TypeScript, Vite i Capacitor.
+
+```bash
+npm ci
+npm run dev    # http://localhost:3000
+npm test
+npm run lint
+```
+
+Budowanie APK opisuje [ANDROID_BUILD.md](ANDROID_BUILD.md).
+
+---
+
+Kaucjusz to prywatny projekt, niezwiązany z żadną z wymienionych sieci sklepów. Ich nazwy należą do właścicieli.

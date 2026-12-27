@@ -13,6 +13,7 @@ import {
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 import type { TillReminderState } from '../hooks/useTillReminder';
 import { AppUpdateCard } from './AppUpdatePanel';
+import { HelpSection } from './HelpSection';
 import { TillReminderCard } from './TillReminderCard';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import type { Voucher } from '../types/voucher';
@@ -358,6 +359,12 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
             Aktualnie zapisane w telefonie: {vouchers.length}{' '}
             {vouchers.length === 1 ? 'kupon' : vouchers.length >= 2 && vouchers.length <= 4 ? 'kupony' : 'kuponów'}.
           </p>
+          <p className="mt-3 rounded-xl bg-warn-soft border border-warn-line text-warn text-xs leading-relaxed p-3.5">
+            {Capacitor.isNativePlatform()
+              ? 'Kupony są tylko w tym telefonie. Po odinstalowaniu aplikacji lub zgubieniu telefonu przepadną.'
+              : 'Kupony są tylko w tej przeglądarce. Po wyczyszczeniu jej danych lub zgubieniu telefonu przepadną.'}{' '}
+            Co jakiś czas zrób „Kopię JSON” i zapisz ją gdzie indziej.
+          </p>
         </div>
 
         <input
@@ -411,6 +418,8 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           </p>
         )}
       </section>
+
+      <HelpSection />
 
       {vouchers.length > 0 && (
         <section className="bg-surface border border-line rounded-2xl p-5 space-y-3">
