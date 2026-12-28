@@ -15,6 +15,7 @@ import { BarcodeScanner } from './components/BarcodeScanner';
 import { MonthlyStatsView } from './components/MonthlyStatsView';
 import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './components/PWAInstallPanel';
 import { SharedVoucherSheet } from './components/SharedVoucherSheet';
+import { TillQuestion } from './components/TillQuestion';
 import { TillView } from './components/TillView';
 import { VoucherDetailSheet } from './components/VoucherDetailSheet';
 import { VoucherFormSheet } from './components/VoucherFormSheet';
@@ -39,6 +40,9 @@ import { listenForSharedContent } from './utils/sharedContent';
 import { shareVoucher, type ShareKind } from './utils/voucherShare';
 import { usableVouchers } from './utils/tillReminder';
 import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
+
+/** A code shown for less time was only looked at, not scanned at a till */
+const TILL_QUESTION_AFTER_MS = 5000;
 
 export default function App() {
   const {
@@ -70,6 +74,8 @@ export default function App() {
   const [editingVoucher, setEditingVoucher] = useState<Voucher | null>(null);
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(null);
   const [showAtTill, setShowAtTill] = useState(false);
+  const [askIfAccepted, setAskIfAccepted] = useState(false);
+  const tillOpenedAt = useRef(0);
   const [sharedVoucher, setSharedVoucher] = useState<SharedVoucher | null>(null);
   const [incomingImage, setIncomingImage] = useState<File | null>(null);
   const clearIncomingImage = useCallback(() => setIncomingImage(null), []);
@@ -112,6 +118,7 @@ export default function App() {
           if (content.kind === 'unknown') return showToast('W tym tekście nie ma linku do kuponu.');
           setSharedVoucher(null);
           setShowAtTill(false);
+          setAskIfAccepted(false);
           setSelectedVoucherId(null);
           setPendingScan(null);
           setEditingVoucher(null);
@@ -234,7 +241,18 @@ export default function App() {
 
   const closeDetails = () => {
     setShowAtTill(false);
+    setAskIfAccepted(false);
     setSelectedVoucherId(null);
+  };
+
+  useEffect(() => {
+    if (showAtTill) tillOpenedAt.current = Date.now();
+  }, [showAtTill, selectedVoucherId]);
+
+  const closeTill = () => {
+    setShowAtTill(false);
+    const wasShown = Date.now() - tillOpenedAt.current >= TILL_QUESTION_AFTER_MS;
+    setAskIfAccepted(wasShown && selectedVoucher?.status === 'active');
   };
 
   const undoTo = (voucher: Voucher) => () =>
@@ -267,7 +285,8 @@ export default function App() {
   useBackButton(sharedVoucher !== null || isFormOpen || selectedVoucher !== null || activeTab !== 'vouchers', () => {
     if (sharedVoucher) setSharedVoucher(null);
     else if (isFormOpen) closeForm();
-    else if (selectedVoucher && showAtTill) setShowAtTill(false);
+    else if (selectedVoucher && showAtTill) closeTill();
+    else if (selectedVoucher && askIfAccepted) setAskIfAccepted(false);
     else if (selectedVoucher) closeDetails();
     else setActiveTab('vouchers');
   });
@@ -836,8 +855,16 @@ export default function App() {
       {selectedVoucher && showAtTill && (
         <TillView
           voucher={selectedVoucher}
-          onClose={() => setShowAtTill(false)}
+          onClose={closeTill}
           onRedeem={() => handleToggleRedeemed(selectedVoucher)}
+        />
+      )}
+
+      {selectedVoucher && askIfAccepted && !showAtTill && (
+        <TillQuestion
+          voucher={selectedVoucher}
+          onAccepted={() => handleToggleRedeemed(selectedVoucher)}
+          onNotYet={() => setAskIfAccepted(false)}
         />
       )}
 

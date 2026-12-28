@@ -12,7 +12,7 @@ Kupony z butelkomatów w jednym miejscu. Skanujesz paragon z automatu, a przy ka
 
 - odczytuje kod, sklep, kwotę i datę z aparatu albo ze zdjęcia, także bez internetu,
 - pilnuje terminów ważności i pokazuje, ile pieniędzy czeka na odbiór,
-- pokazuje kod na pełnym ekranie, gotowy dla kasy,
+- pokazuje kod na pełnym ekranie, gotowy dla kasy, a potem pyta, czy kupon został przyjęty,
 - udostępnia kupon jako obrazek z kodem do kasy albo link do zapisania w Kaucjuszu,
 - podsumowuje zwroty w każdym miesiącu.
 
