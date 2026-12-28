@@ -8,6 +8,7 @@ export function useFlipBack(enabled: boolean, onFlipBack: () => void) {
   const callback = useRef(onFlipBack);
   callback.current = onFlipBack;
   const detector = useRef(createFlipDetector());
+  const turnedAt = useRef(-Infinity);
 
   useEffect(() => {
     if (!enabled) return;
@@ -16,6 +17,7 @@ export function useFlipBack(enabled: boolean, onFlipBack: () => void) {
     void motionAccess().then((granted) => {
       if (!granted || cancelled) return;
       stop = watchScreen((screenUp) => {
+        if (screenUp < -0.2) turnedAt.current = performance.now();
         if (detector.current.update(screenUp, performance.now())) callback.current();
       });
     });
@@ -25,5 +27,6 @@ export function useFlipBack(enabled: boolean, onFlipBack: () => void) {
     };
   }, [enabled]);
 
-  return { isScreenDown: () => detector.current.isDown() };
+  /** Whether the screen has faced the floor since the given time. */
+  return { wasTurnedSince: (time: number) => turnedAt.current >= time };
 }

@@ -1,47 +1,49 @@
-import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
+import { useRef, type MouseEvent, type PointerEvent } from 'react';
 
 /** An ordinary tap takes about 100 ms */
 const HOLD_MS = 250;
 const MAX_MOVE_PX = 12;
+/** Fingers holding the phone reach over its edges */
+const EDGE_PX = 28;
 
-/** The finger is still down when the view closes; its release must not press what appears underneath. */
-function swallowClickOnRelease() {
+/** The view closes on release; the click that follows must not press what appears underneath. */
+function swallowNextClick() {
   const swallow = (e: Event) => {
     e.preventDefault();
     e.stopPropagation();
   };
-  const release = () => {
-    window.removeEventListener('pointerup', release, true);
-    window.removeEventListener('pointercancel', release, true);
-    window.setTimeout(() => window.removeEventListener('click', swallow, true), 100);
-  };
   window.addEventListener('click', swallow, true);
-  window.addEventListener('pointerup', release, true);
-  window.addEventListener('pointercancel', release, true);
+  window.setTimeout(() => window.removeEventListener('click', swallow, true), 300);
 }
 
-/** Handlers for a press slightly longer than a tap, anywhere except on buttons. */
-export function useShortHold(onHold: () => void) {
-  const timer = useRef<number | undefined>(undefined);
-  const start = useRef({ x: 0, y: 0 });
-  const cancel = () => window.clearTimeout(timer.current);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+/**
+ * Handlers for a press slightly longer than a tap, anywhere except on buttons. It counts only
+ * on release, because until then the finger may just be holding a phone that is being turned over.
+ */
+export function useShortHold(onHold: (pressedAt: number) => void) {
+  const press = useRef<{ x: number; y: number; at: number } | null>(null);
+  const cancel = () => {
+    press.current = null;
+  };
 
   return {
     onPointerDown: (e: PointerEvent) => {
       cancel();
       if (!e.isPrimary || e.button !== 0 || (e.target as Element).closest('button')) return;
-      start.current = { x: e.clientX, y: e.clientY };
-      timer.current = window.setTimeout(() => {
-        swallowClickOnRelease();
-        onHold();
-      }, HOLD_MS);
+      if (e.clientX < EDGE_PX || e.clientX > window.innerWidth - EDGE_PX) return;
+      press.current = { x: e.clientX, y: e.clientY, at: performance.now() };
     },
     onPointerMove: (e: PointerEvent) => {
-      if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > MAX_MOVE_PX) cancel();
+      const start = press.current;
+      if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > MAX_MOVE_PX) cancel();
     },
-    onPointerUp: cancel,
+    onPointerUp: () => {
+      const start = press.current;
+      cancel();
+      if (!start || performance.now() - start.at < HOLD_MS) return;
+      swallowNextClick();
+      onHold(start.at);
+    },
     onPointerCancel: cancel,
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
   };

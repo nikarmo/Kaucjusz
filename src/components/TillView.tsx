@@ -28,10 +28,10 @@ export const TillView: React.FC<TillViewProps> = ({
   onRedeem,
 }) => {
   useKeepAwake();
-  const { isScreenDown } = useFlipBack(isFlipQuestionOn(), onFlipBack);
-  // The scanner's glass may touch the screen
-  const holdProps = useShortHold(() => {
-    if (!isScreenDown()) onClose();
+  const { wasTurnedSince } = useFlipBack(isFlipQuestionOn(), onFlipBack);
+  // A finger on the screen of a phone laid on a scanner only holds the phone
+  const holdProps = useShortHold((pressedAt) => {
+    if (!wasTurnedSince(pressedAt)) onClose();
   });
 
   return (
