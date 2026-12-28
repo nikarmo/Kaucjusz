@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Image, Link, Maximize2, Pencil, RotateCcw, Share2, Trash2, X } from 'lucide-react';
+import { useFlipBack } from '../hooks/useFlipBack';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import type { Voucher } from '../types/voucher';
+import { isFlipQuestionOn } from '../utils/flipSetting';
 import type { ShareKind } from '../utils/voucherShare';
 import {
   formatBarcodeDisplay,
@@ -17,6 +19,8 @@ interface VoucherDetailSheetProps {
   onClose: () => void;
   onToggleRedeemed: (id: string) => void;
   onShowAtTill: () => void;
+  /** The phone was picked up from a scanner; left out while something covers this sheet */
+  onFlipBack?: () => void;
   onShare: (voucher: Voucher, kind: ShareKind) => Promise<void>;
   onEdit: (voucher: Voucher) => void;
   onDelete: (id: string) => void;
@@ -35,6 +39,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
   onClose,
   onToggleRedeemed,
   onShowAtTill,
+  onFlipBack,
   onShare,
   onEdit,
   onDelete,
@@ -48,6 +53,8 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
     setConfirmDelete(false);
     onClose();
   };
+  // The code here is large enough to be scanned too
+  useFlipBack(voucher?.status === 'active' && onFlipBack !== undefined && isFlipQuestionOn(), () => onFlipBack?.());
   const { sheetStyle, dragProps } = useSheetDrag(close);
 
   if (!voucher) return null;

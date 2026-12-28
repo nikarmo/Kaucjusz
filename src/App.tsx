@@ -257,6 +257,14 @@ export default function App() {
     setAskIfAccepted(!askIfAccepted && wasShown && selectedVoucher?.status === 'active');
   };
 
+  /** The code is shown again next to the question, ready for another try. */
+  const askAfterFlip = () => {
+    // The message about the previous voucher would cover the question
+    setToast(null);
+    setShowAtTill(true);
+    setAskIfAccepted(true);
+  };
+
   const declineAtTill = () => {
     setAskIfAccepted(false);
     tillOpenedAt.current = Date.now();
@@ -863,6 +871,7 @@ export default function App() {
           if (isFlipQuestionOn()) void requestMotionAccess();
           setShowAtTill(true);
         }}
+        onFlipBack={showAtTill || askIfAccepted || sharedVoucher ? undefined : askAfterFlip}
         onShare={handleShare}
         onEdit={(v) => {
           closeDetails();
@@ -881,11 +890,7 @@ export default function App() {
           key={`till-${selectedVoucher.id}`}
           voucher={selectedVoucher}
           asking={askIfAccepted}
-          onFlipBack={() => {
-            // The message about the previous voucher would cover the question
-            setToast(null);
-            setAskIfAccepted(true);
-          }}
+          onFlipBack={askAfterFlip}
           onNotYet={declineAtTill}
           onClose={closeTill}
           onRedeem={() => redeemAtTill(selectedVoucher)}
