@@ -15,10 +15,12 @@ import type { TillReminderState } from '../hooks/useTillReminder';
 import { AppUpdateCard } from './AppUpdatePanel';
 import { FlipQuestionCard } from './FlipQuestionCard';
 import { HelpSection } from './HelpSection';
+import { ShortcutsReminderCard } from './ShortcutsReminderCard';
 import { TillReminderCard } from './TillReminderCard';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import type { Voucher } from '../types/voucher';
 import type { ThemeSetting } from '../utils/theme';
+import { onIOS } from '../utils/flipSetting';
 import { exportTextFile } from '../utils/fileExport';
 import { exportVouchersToCSV } from '../utils/voucherParser';
 
@@ -349,6 +351,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
       )}
 
       {tillReminder.supported && <TillReminderCard state={tillReminder} />}
+      {onIOS() && <ShortcutsReminderCard />}
       {navigator.maxTouchPoints > 0 && <FlipQuestionCard />}
 
       {/* Backup & Export */}
