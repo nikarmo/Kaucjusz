@@ -37,7 +37,7 @@ import {
 } from './utils/voucherParser';
 import { readVoucherLink, type SharedVoucher } from './utils/voucherLink';
 import { listenForSharedContent } from './utils/sharedContent';
-import { isFlipQuestionOn, requestMotionAccess } from './utils/flipSetting';
+import { isAutoRedeemOn, isFlipQuestionOn, requestMotionAccess } from './utils/flipSetting';
 import { shareVoucher, type ShareKind } from './utils/voucherShare';
 import { usableVouchers } from './utils/tillReminder';
 import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
@@ -251,6 +251,10 @@ export default function App() {
   }, [showAtTill, selectedVoucherId]);
 
   const closeTill = () => {
+    // In the automatic mode only "not yet" keeps the voucher
+    if (askIfAccepted && selectedVoucher?.status === 'active' && isAutoRedeemOn()) {
+      return handleToggleRedeemed(selectedVoucher);
+    }
     setShowAtTill(false);
     const wasShown = Date.now() - tillOpenedAt.current >= TILL_QUESTION_AFTER_MS;
     // Closing the code while being asked means "not yet"

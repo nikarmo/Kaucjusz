@@ -28,5 +28,8 @@ export function useFlipBack(enabled: boolean, onFlipBack: () => void) {
   }, [enabled]);
 
   /** Whether the screen has faced the floor since the given time. */
-  return { wasTurnedSince: (time: number) => turnedAt.current >= time };
+  return {
+    isScreenDown: () => detector.current.isDown(),
+    wasTurnedSince: (time: number) => turnedAt.current >= time,
+  };
 }

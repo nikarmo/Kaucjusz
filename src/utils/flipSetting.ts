@@ -1,6 +1,7 @@
 import { isIOSDevice } from './platform';
 
 const KEY = 'kaucjusz_flip_question_v1';
+const AUTO_KEY = 'kaucjusz_flip_auto_v1';
 
 export const onIOS = () => isIOSDevice(navigator.userAgent, navigator.maxTouchPoints);
 
@@ -20,6 +21,23 @@ export function saveFlipQuestion(on: boolean): void {
     localStorage.setItem(KEY, on ? 'on' : 'off');
   } catch {
     // Works until the app is closed
+  }
+}
+
+/** Whether a voucher is marked as used when the question is left without an answer. */
+export function isAutoRedeemOn(): boolean {
+  try {
+    return localStorage.getItem(AUTO_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export function saveAutoRedeem(on: boolean): void {
+  try {
+    localStorage.setItem(AUTO_KEY, on ? 'on' : 'off');
+  } catch {
+    // Stays off, which is the safe choice
   }
 }
 

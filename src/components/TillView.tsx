@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
+import { useAutoAnswer } from '../hooks/useAutoAnswer';
 import { useFlipBack } from '../hooks/useFlipBack';
 import { useKeepAwake } from '../hooks/useKeepAwake';
 import { useShortHold } from '../hooks/useShortHold';
 import type { Voucher } from '../types/voucher';
-import { isFlipQuestionOn } from '../utils/flipSetting';
+import { isAutoRedeemOn, isFlipQuestionOn } from '../utils/flipSetting';
 import { formatPLN } from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
@@ -28,7 +29,9 @@ export const TillView: React.FC<TillViewProps> = ({
   onRedeem,
 }) => {
   useKeepAwake();
-  const { wasTurnedSince } = useFlipBack(isFlipQuestionOn(), onFlipBack);
+  const { isScreenDown, wasTurnedSince } = useFlipBack(isFlipQuestionOn(), onFlipBack);
+  const [auto] = useState(isAutoRedeemOn);
+  const secondsLeft = useAutoAnswer(asking && auto && voucher.status === 'active', isScreenDown, onRedeem);
   // A finger on the screen of a phone laid on a scanner only holds the phone
   const holdProps = useShortHold((pressedAt) => {
     if (!wasTurnedSince(pressedAt)) onClose();
@@ -76,9 +79,12 @@ export const TillView: React.FC<TillViewProps> = ({
 
       {voucher.status === 'active' && asking && (
         <div role="group" aria-labelledby="till-asking" className="px-5 pt-3 w-full sm:max-w-md mx-auto">
-          <h2 id="till-asking" role="status" className="mb-3 text-center font-display text-lg font-bold">
+          <h2 id="till-asking" role="status" className="text-center font-display text-lg font-bold">
             Kasa przyjęła kupon?
           </h2>
+          <p className="mb-3 text-center text-xs text-muted">
+            {auto && `Bez odpowiedzi oznaczę go za ${secondsLeft} s`}
+          </p>
           <div className="flex gap-2">
             <button
               type="button"

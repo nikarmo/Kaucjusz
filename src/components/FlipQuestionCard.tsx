@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
 import { useFlipBack } from '../hooks/useFlipBack';
-import { isFlipQuestionOn, onIOS, requestMotionAccess, saveFlipQuestion } from '../utils/flipSetting';
+import {
+  isAutoRedeemOn,
+  isFlipQuestionOn,
+  onIOS,
+  requestMotionAccess,
+  saveAutoRedeem,
+  saveFlipQuestion,
+} from '../utils/flipSetting';
 import { SensorRecorder } from './SensorRecorder';
 
 /** Turns on the question asked after the phone is picked up from a till scanner. */
 export const FlipQuestionCard: React.FC = () => {
   const [on, setOn] = useState(isFlipQuestionOn);
+  const [auto, setAuto] = useState(isAutoRedeemOn);
   const [error, setError] = useState('');
   const [worked, setWorked] = useState(false);
   // After a restart iOS gives no readings until the next permission
@@ -56,6 +64,26 @@ export const FlipQuestionCard: React.FC = () => {
         </p>
       )}
       {error && <p className="text-xs font-medium text-danger">{error}</p>}
+      {on && (
+        <label className="flex items-center justify-between gap-4 min-h-[48px] border-t border-line-soft pt-3 pb-1">
+          <span>
+            <span className="block text-sm font-medium text-ink">Oznaczaj automatycznie</span>
+            <span className="block text-xs text-muted">
+              Jeśli nie odpowiesz w 5 sekund, kupon zostanie oznaczony jako zrealizowany. Kaucjusz nie wie, czy kasa
+              naprawdę go przyjęła, więc sprawdzaj kwotę na kasie.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={auto}
+            onChange={(e) => {
+              saveAutoRedeem(e.target.checked);
+              setAuto(e.target.checked);
+            }}
+            className="w-6 h-6 shrink-0 accent-brand-ink"
+          />
+        </label>
+      )}
       <SensorRecorder />
     </section>
   );
