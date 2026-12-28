@@ -69,8 +69,8 @@ export const FlipQuestionCard: React.FC = () => {
           <span>
             <span className="block text-sm font-medium text-ink">Oznaczaj automatycznie</span>
             <span className="block text-xs text-muted">
-              Jeśli nie odpowiesz w 5 sekund, kupon zostanie oznaczony jako zrealizowany. Kaucjusz nie wie, czy kasa
-              naprawdę go przyjęła, więc sprawdzaj kwotę na kasie.
+              Po 5 sekundach kupon sam trafi do użytych, chyba że dotkniesz „Kasa nie przyjęła”. Sprawdzaj kwotę na
+              kasie, bo Kaucjusz jej nie widzi.
             </span>
           </span>
           <input

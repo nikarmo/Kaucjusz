@@ -12,6 +12,7 @@ import {
   getStorePreset,
   getVoucherExpiryInfo,
 } from '../utils/voucherParser';
+import { AcceptedQuestion } from './AcceptedQuestion';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
 interface VoucherDetailSheetProps {
@@ -21,6 +22,8 @@ interface VoucherDetailSheetProps {
   onShowAtTill: () => void;
   /** The phone was picked up from a scanner; left out while something covers this sheet */
   onFlipBack?: () => void;
+  /** Set while asking whether the till accepted the voucher */
+  question?: { auto: boolean; onAccepted: () => void; onNotYet: () => void };
   onShare: (voucher: Voucher, kind: ShareKind) => Promise<void>;
   onEdit: (voucher: Voucher) => void;
   onDelete: (id: string) => void;
@@ -40,6 +43,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
   onToggleRedeemed,
   onShowAtTill,
   onFlipBack,
+  question,
   onShare,
   onEdit,
   onDelete,
@@ -54,7 +58,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
     onClose();
   };
   // The code here is large enough to be scanned too
-  useFlipBack(voucher?.status === 'active' && onFlipBack !== undefined && isFlipQuestionOn(), () => onFlipBack?.());
+  const { isScreenDown } = useFlipBack(voucher?.status === 'active' && onFlipBack !== undefined && isFlipQuestionOn(), () => onFlipBack?.());
   const { sheetStyle, dragProps } = useSheetDrag(close);
 
   if (!voucher) return null;
@@ -225,115 +229,121 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
         </div>
 
         {/* Always visible; only the part above scrolls */}
-        <div className="shrink-0 px-5 py-3 space-y-2 border-t border-line">
-          <button
-            type="button"
-            onClick={() => onToggleRedeemed(voucher.id)}
-            className={`w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
-              isRedeemed
-                ? 'bg-brand-soft text-brand-ink hover:bg-brand-soft-hover'
-                : 'bg-brand text-white hover:bg-brand-hover'
-            }`}
-          >
-            {isRedeemed ? (
-              <>
-                <RotateCcw className="w-4 h-4 shrink-0" />
-                <span>Przywróć jako aktywny</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Oznacz jako zrealizowany</span>
-              </>
-            )}
-          </button>
+        {question && !isRedeemed ? (
+          <div className="shrink-0 px-5 py-3 border-t border-line">
+            <AcceptedQuestion {...question} isScreenDown={isScreenDown} />
+          </div>
+        ) : (
+          <div className="shrink-0 px-5 py-3 space-y-2 border-t border-line">
+            <button
+              type="button"
+              onClick={() => onToggleRedeemed(voucher.id)}
+              className={`w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
+                isRedeemed
+                  ? 'bg-brand-soft text-brand-ink hover:bg-brand-soft-hover'
+                  : 'bg-brand text-white hover:bg-brand-hover'
+              }`}
+            >
+              {isRedeemed ? (
+                <>
+                  <RotateCcw className="w-4 h-4 shrink-0" />
+                  <span>Przywróć jako aktywny</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Oznacz jako zrealizowany</span>
+                </>
+              )}
+            </button>
 
-          {confirmDelete ? (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(false)}
-                className="flex-1 min-h-[50px] px-3 py-1.5 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors"
-              >
-                Anuluj
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onDelete(voucher.id);
-                  close();
-                }}
-                className="flex-[2] min-h-[50px] px-3 py-1.5 rounded-xl bg-[#DC2626] text-sm font-semibold text-white hover:bg-[#B91C1C] transition-colors whitespace-nowrap"
-              >
-                Potwierdź usunięcie
-              </button>
-            </div>
-          ) : choosingShare && !isRedeemed ? (
-            <div className="flex gap-2" role="group" aria-label="Co udostępnić">
-              {SHARE_OPTIONS.map(({ kind, label, hint, Icon }) => (
+            {confirmDelete ? (
+              <div className="flex gap-2">
                 <button
-                  key={kind}
                   type="button"
-                  disabled={sharing}
-                  onClick={() => {
-                    setSharing(true);
-                    void onShare(voucher, kind).finally(() => {
-                      setSharing(false);
-                      setChoosingShare(false);
-                    });
-                  }}
-                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[50px] px-2 py-1.5 rounded-xl border border-line-strong text-left text-ink hover:bg-surface-hover transition-colors whitespace-nowrap disabled:opacity-60"
+                  onClick={() => setConfirmDelete(false)}
+                  className="flex-1 min-h-[50px] px-3 py-1.5 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors"
                 >
-                  <Icon className="w-4 h-4 text-muted shrink-0" />
-                  <span>
-                    <span className="block text-sm font-medium">{label}</span>
-                    <span className="block text-[11px] leading-tight text-muted">{hint}</span>
-                  </span>
+                  Anuluj
                 </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setChoosingShare(false)}
-                aria-label="Anuluj udostępnianie"
-                className="shrink-0 min-h-[50px] min-w-[44px] flex items-center justify-center rounded-xl text-muted hover:bg-surface-hover transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex gap-2">
-              {!isRedeemed && (
                 <button
                   type="button"
-                  onClick={() => setChoosingShare(true)}
+                  onClick={() => {
+                    onDelete(voucher.id);
+                    close();
+                  }}
+                  className="flex-[2] min-h-[50px] px-3 py-1.5 rounded-xl bg-[#DC2626] text-sm font-semibold text-white hover:bg-[#B91C1C] transition-colors whitespace-nowrap"
+                >
+                  Potwierdź usunięcie
+                </button>
+              </div>
+            ) : choosingShare && !isRedeemed ? (
+              <div className="flex gap-2" role="group" aria-label="Co udostępnić">
+                {SHARE_OPTIONS.map(({ kind, label, hint, Icon }) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    disabled={sharing}
+                    onClick={() => {
+                      setSharing(true);
+                      void onShare(voucher, kind).finally(() => {
+                        setSharing(false);
+                        setChoosingShare(false);
+                      });
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-2 min-h-[50px] px-2 py-1.5 rounded-xl border border-line-strong text-left text-ink hover:bg-surface-hover transition-colors whitespace-nowrap disabled:opacity-60"
+                  >
+                    <Icon className="w-4 h-4 text-muted shrink-0" />
+                    <span>
+                      <span className="block text-sm font-medium">{label}</span>
+                      <span className="block text-[11px] leading-tight text-muted">{hint}</span>
+                    </span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setChoosingShare(false)}
+                  aria-label="Anuluj udostępnianie"
+                  className="shrink-0 min-h-[50px] min-w-[44px] flex items-center justify-center rounded-xl text-muted hover:bg-surface-hover transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                {!isRedeemed && (
+                  <button
+                    type="button"
+                    onClick={() => setChoosingShare(true)}
+                    className={`${ACTION_CLASS} border-line-strong text-ink hover:bg-surface-hover`}
+                  >
+                    <Share2 className="w-4 h-4 text-muted shrink-0" />
+                    <span>Udostępnij</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDelete(false);
+                    onEdit(voucher);
+                  }}
                   className={`${ACTION_CLASS} border-line-strong text-ink hover:bg-surface-hover`}
                 >
-                  <Share2 className="w-4 h-4 text-muted shrink-0" />
-                  <span>Udostępnij</span>
+                  <Pencil className="w-4 h-4 text-muted shrink-0" />
+                  <span>Edytuj</span>
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmDelete(false);
-                  onEdit(voucher);
-                }}
-                className={`${ACTION_CLASS} border-line-strong text-ink hover:bg-surface-hover`}
-              >
-                <Pencil className="w-4 h-4 text-muted shrink-0" />
-                <span>Edytuj</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className={`${ACTION_CLASS} border-danger-line text-danger-strong hover:bg-danger-soft`}
-              >
-                <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Usuń</span>
-              </button>
-            </div>
-          )}
-        </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className={`${ACTION_CLASS} border-danger-line text-danger-strong hover:bg-danger-soft`}
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" />
+                  <span>Usuń</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
