@@ -2,24 +2,36 @@ import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useAutoAnswer } from '../hooks/useAutoAnswer';
 
-interface AcceptedQuestionProps {
+export interface TillQuestion {
+  voucherId: string;
+  /** Amount of the previous voucher, when the next one is already on the screen */
+  previous?: string;
   /** Without an answer the voucher is marked as used after a while */
   auto: boolean;
-  isScreenDown: () => boolean;
   onAccepted: () => void;
   onNotYet: () => void;
 }
 
+interface AcceptedQuestionProps {
+  question: TillQuestion;
+  isScreenDown: () => boolean;
+}
+
 /** Takes the place of the buttons under a code that has just been shown at a till. */
-export const AcceptedQuestion: React.FC<AcceptedQuestionProps> = ({ auto, isScreenDown, onAccepted, onNotYet }) => {
+export const AcceptedQuestion: React.FC<AcceptedQuestionProps> = ({ question, isScreenDown }) => {
+  const { previous, auto, onAccepted, onNotYet } = question;
   const secondsLeft = useAutoAnswer(auto, onAccepted, isScreenDown);
 
   return (
     <div role="group" aria-labelledby="accepted-question">
       <h2 id="accepted-question" role="status" className="text-center font-display text-lg font-bold text-ink">
-        Kasa przyjęła kupon?
+        {previous ? 'Kasa przyjęła poprzedni?' : 'Kasa przyjęła kupon?'}
       </h2>
-      {auto && <p className="text-center text-xs text-muted">Oznaczę go jako wykorzystany za {secondsLeft} s</p>}
+      {auto && (
+        <p className="text-center text-xs text-muted">
+          {previous ? `Kupon ${previous} oznaczę` : 'Oznaczę go'} jako wykorzystany za {secondsLeft} s
+        </p>
+      )}
       <div className="mt-3 flex gap-2">
         <button
           type="button"

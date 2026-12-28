@@ -12,7 +12,7 @@ import {
   getStorePreset,
   getVoucherExpiryInfo,
 } from '../utils/voucherParser';
-import { AcceptedQuestion } from './AcceptedQuestion';
+import { AcceptedQuestion, type TillQuestion } from './AcceptedQuestion';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
 interface VoucherDetailSheetProps {
@@ -23,7 +23,7 @@ interface VoucherDetailSheetProps {
   /** The phone was picked up from a scanner; left out while something covers this sheet */
   onFlipBack?: () => void;
   /** Set while asking whether the till accepted the voucher */
-  question?: { auto: boolean; onAccepted: () => void; onNotYet: () => void };
+  question?: TillQuestion;
   onShare: (voucher: Voucher, kind: ShareKind) => Promise<void>;
   onEdit: (voucher: Voucher) => void;
   onDelete: (id: string) => void;
@@ -231,7 +231,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
         {/* Always visible; only the part above scrolls */}
         {question && !isRedeemed ? (
           <div className="shrink-0 px-5 py-3 border-t border-line">
-            <AcceptedQuestion {...question} isScreenDown={isScreenDown} />
+            <AcceptedQuestion key={question.voucherId} question={question} isScreenDown={isScreenDown} />
           </div>
         ) : (
           <div className="shrink-0 px-5 py-3 space-y-2 border-t border-line">

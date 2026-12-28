@@ -15,6 +15,7 @@ import { BarcodeScanner } from './components/BarcodeScanner';
 import { MonthlyStatsView } from './components/MonthlyStatsView';
 import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './components/PWAInstallPanel';
 import { SharedVoucherSheet } from './components/SharedVoucherSheet';
+import type { TillQuestion } from './components/AcceptedQuestion';
 import { TillView } from './components/TillView';
 import { VoucherDetailSheet } from './components/VoucherDetailSheet';
 import { VoucherFormSheet } from './components/VoucherFormSheet';
@@ -77,6 +78,8 @@ export default function App() {
   // What made the app ask whether the till accepted the voucher
   const [askedAfter, setAskedAfter] = useState<'flip' | 'closing' | null>(null);
   const autoRedeem = askedAfter === 'flip' && isAutoRedeemOn();
+  // Automatic mode: the voucher just shown at the till, while the next one is already on the screen
+  const [previousId, setPreviousId] = useState<string | null>(null);
   const shownAt = useRef(0);
   const selectedAt = useRef(0);
   const [sharedVoucher, setSharedVoucher] = useState<SharedVoucher | null>(null);
@@ -122,6 +125,7 @@ export default function App() {
           setSharedVoucher(null);
           setShowAtTill(false);
           setAskedAfter(null);
+          setPreviousId(null);
           setSelectedVoucherId(null);
           setPendingScan(null);
           setEditingVoucher(null);
@@ -243,6 +247,8 @@ export default function App() {
   };
 
   const closeDetails = () => {
+    // The next voucher was not needed, but the previous one is already done
+    if (previousId) redeemPrevious();
     setShowAtTill(false);
     setAskedAfter(null);
     setSelectedVoucherId(null);
@@ -259,27 +265,58 @@ export default function App() {
   const closeTill = () => {
     setShowAtTill(false);
     // The countdown goes on under the details, where it can still be stopped
-    if (autoRedeem) return;
+    if (autoRedeem || previousId) return;
     const wasShown = Date.now() - shownAt.current >= TILL_QUESTION_AFTER_MS;
     // Closing the code while being asked means "not yet"
     setAskedAfter(!askedAfter && wasShown && selectedVoucher?.status === 'active' ? 'closing' : null);
   };
 
   const askAfterFlip = () => {
-    // The message about the previous voucher would cover the question
+    if (isAutoRedeemOn() && selectedVoucher) {
+      // Going on to the next voucher confirms the previous one
+      if (previousId) redeemPrevious();
+      // The message about it would cover the question
+      setToast(null);
+      const next = nextVoucher(selectedVoucher, previousId);
+      if (next) {
+        setPreviousId(selectedVoucher.id);
+        setSelectedVoucherId(next.id);
+        return;
+      }
+    }
     setToast(null);
     setAskedAfter('flip');
   };
 
+  /** Vouchers for one shop are used one after another, beginning with the one that expires first. */
+  const nextVoucher = (voucher: Voucher, alreadyUsedId: string | null = null) =>
+    listVouchers(usableVouchers(vouchers, voucher.store), 'active').find(
+      (v) => v.id !== voucher.id && v.id !== alreadyUsedId
+    );
+
+  const redeemPrevious = () => {
+    setPreviousId(null);
+    selectedAt.current = Date.now();
+    const previous = latestVouchers.current.find((v) => v.id === previousId);
+    if (previous?.status !== 'active') return;
+    if (!toggleRedeemed(previous.id)) return showToast(SAVE_ERROR);
+    showToast(`Zrealizowano ${formatPLN(previous.amount)}`, undoTo(previous));
+  };
+
+  const returnToPrevious = () => {
+    setSelectedVoucherId(previousId);
+    setPreviousId(null);
+  };
+
   const declineAtTill = () => {
     setAskedAfter(null);
-    shownAt.current = Date.now();
+    shownAt.current = selectedAt.current = Date.now();
   };
 
   const undoTo = (voucher: Voucher) => () =>
     showToast(restoreVoucher(voucher) ? 'Cofnięto zmianę' : SAVE_ERROR);
 
-  /** The second tap of a double tap must not use up the voucher that has just appeared. */
+  /** The second tap of a double tap must not hit the button that has just appeared. */
   const hasJustAppeared = () => Date.now() - selectedAt.current < 500;
 
   const handleToggleRedeemed = (voucher: Voucher) => {
@@ -292,11 +329,9 @@ export default function App() {
     );
   };
 
-  /** Several vouchers for one shop are used one after another. */
   const redeemAtTill = (voucher: Voucher) => {
     if (hasJustAppeared()) return;
-    // In the order of the list, so the one that expires first
-    const next = listVouchers(usableVouchers(vouchers, voucher.store), 'active').find((v) => v.id !== voucher.id);
+    const next = nextVoucher(voucher);
     if (!next) return handleToggleRedeemed(voucher);
     if (!toggleRedeemed(voucher.id)) return showToast(SAVE_ERROR);
     setAskedAfter(null);
@@ -315,6 +350,27 @@ export default function App() {
     if (sharedVoucher.expiresAt) reminders.offerOnce();
     showToast(`Zapisano kupon: ${sharedVoucher.store} · ${formatPLN(sharedVoucher.amount)}`);
   };
+
+  const previousVoucher = vouchers.find((v) => v.id === previousId);
+  let question: TillQuestion | undefined;
+  if (previousVoucher) {
+    question = {
+      voucherId: previousVoucher.id,
+      previous: formatPLN(previousVoucher.amount),
+      auto: true,
+      onAccepted: redeemPrevious,
+      onNotYet: returnToPrevious,
+    };
+  } else if (selectedVoucher && askedAfter) {
+    question = {
+      voucherId: selectedVoucher.id,
+      auto: autoRedeem,
+      // Who closed the code by themselves has finished paying
+      onAccepted: () =>
+        askedAfter === 'flip' ? redeemAtTill(selectedVoucher) : handleToggleRedeemed(selectedVoucher),
+      onNotYet: declineAtTill,
+    };
+  }
 
   const isFormOpen = Boolean(pendingScan || editingVoucher);
   const theme = useTheme(selectedVoucher !== null && showAtTill);
@@ -882,17 +938,7 @@ export default function App() {
           setShowAtTill(true);
         }}
         onFlipBack={showAtTill || sharedVoucher ? undefined : askAfterFlip}
-        question={
-          selectedVoucher && askedAfter && !showAtTill
-            ? {
-                auto: autoRedeem,
-                // Who closed the code by themselves has finished paying
-                onAccepted: () =>
-                  askedAfter === 'flip' ? redeemAtTill(selectedVoucher) : handleToggleRedeemed(selectedVoucher),
-                onNotYet: declineAtTill,
-              }
-            : undefined
-        }
+        question={showAtTill ? undefined : question}
         onShare={handleShare}
         onEdit={(v) => {
           closeDetails();
@@ -910,10 +956,8 @@ export default function App() {
           // Differs from the key of the details, which are open underneath
           key={`till-${selectedVoucher.id}`}
           voucher={selectedVoucher}
-          asking={askedAfter !== null}
-          auto={autoRedeem}
+          question={question}
           onFlipBack={askAfterFlip}
-          onNotYet={declineAtTill}
           onClose={closeTill}
           onRedeem={() => redeemAtTill(selectedVoucher)}
         />

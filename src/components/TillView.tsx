@@ -6,17 +6,13 @@ import { useShortHold } from '../hooks/useShortHold';
 import type { Voucher } from '../types/voucher';
 import { isFlipQuestionOn } from '../utils/flipSetting';
 import { formatPLN } from '../utils/voucherParser';
-import { AcceptedQuestion } from './AcceptedQuestion';
+import { AcceptedQuestion, type TillQuestion } from './AcceptedQuestion';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
 interface TillViewProps {
   voucher: Voucher;
-  /** Asks whether the voucher was accepted, with the code still ready for another try */
-  asking: boolean;
-  /** Without an answer the voucher is marked as used after a while */
-  auto: boolean;
+  question?: TillQuestion;
   onFlipBack: () => void;
-  onNotYet: () => void;
   onClose: () => void;
   onRedeem: () => void;
 }
@@ -24,10 +20,8 @@ interface TillViewProps {
 /** Full-screen code for the till; always white for the scanner, and the screen stays on. */
 export const TillView: React.FC<TillViewProps> = ({
   voucher,
-  asking,
-  auto,
+  question,
   onFlipBack,
-  onNotYet,
   onClose,
   onRedeem,
 }) => {
@@ -78,13 +72,13 @@ export const TillView: React.FC<TillViewProps> = ({
         <p className="px-5 text-center text-xs text-muted">Przytrzymaj chwilę ekran, aby zamknąć</p>
       </div>
 
-      {voucher.status === 'active' && asking && (
+      {voucher.status === 'active' && question && (
         <div className="px-5 pt-3 w-full sm:max-w-md mx-auto">
-          <AcceptedQuestion auto={auto} isScreenDown={isScreenDown} onAccepted={onRedeem} onNotYet={onNotYet} />
+          <AcceptedQuestion key={question.voucherId} question={question} isScreenDown={isScreenDown} />
         </div>
       )}
 
-      {voucher.status === 'active' && !asking && (
+      {voucher.status === 'active' && !question && (
         <div className="px-5 pt-3">
           <button
             type="button"
