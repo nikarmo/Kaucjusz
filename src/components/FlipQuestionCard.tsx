@@ -69,8 +69,9 @@ export const FlipQuestionCard: React.FC = () => {
           <span>
             <span className="block text-sm font-medium text-ink">Oznaczaj automatycznie</span>
             <span className="block text-xs text-muted">
-              Od razu pokaże się następny kod z tego sklepu, a ten po 5 sekundach sam trafi do użytych, chyba że
-              dotkniesz „Kasa nie przyjęła”. Sprawdzaj kwotę na kasie, bo Kaucjusz jej nie widzi.
+              Od razu pokaże się następny kod z tego sklepu, a ten po sekundzie sam trafi do użytych. Przy ostatnim
+              kuponie masz 3 sekundy na „Kasa nie przyjęła”. Pomyłkę cofnie „Cofnij”. Sprawdzaj
+              kwotę na kasie, bo Kaucjusz jej nie widzi.
             </span>
           </span>
           <input

@@ -6,8 +6,8 @@ export interface TillQuestion {
   voucherId: string;
   /** Amount of the previous voucher, when the next one is already on the screen */
   previous?: string;
-  /** Without an answer the voucher is marked as used after a while */
-  auto: boolean;
+  /** Without an answer the voucher is marked as used after this many seconds */
+  autoAfter?: number;
   onAccepted: () => void;
   onNotYet: () => void;
 }
@@ -19,15 +19,15 @@ interface AcceptedQuestionProps {
 
 /** Takes the place of the buttons under a code that has just been shown at a till. */
 export const AcceptedQuestion: React.FC<AcceptedQuestionProps> = ({ question, isScreenDown }) => {
-  const { previous, auto, onAccepted, onNotYet } = question;
-  const secondsLeft = useAutoAnswer(auto, onAccepted, isScreenDown);
+  const { previous, autoAfter, onAccepted, onNotYet } = question;
+  const secondsLeft = useAutoAnswer(autoAfter, onAccepted, isScreenDown);
 
   return (
     <div role="group" aria-labelledby="accepted-question">
       <h2 id="accepted-question" role="status" className="text-center font-display text-lg font-bold text-ink">
         {previous ? 'Kasa przyjęła poprzedni?' : 'Kasa przyjęła kupon?'}
       </h2>
-      {auto && (
+      {autoAfter && (
         <p className="text-center text-xs text-muted">
           {previous ? `Kupon ${previous} oznaczę` : 'Oznaczę go'} jako wykorzystany za {secondsLeft} s
         </p>
@@ -38,7 +38,7 @@ export const AcceptedQuestion: React.FC<AcceptedQuestionProps> = ({ question, is
           onClick={onNotYet}
           className="flex-1 min-h-[52px] px-2 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors"
         >
-          {auto ? 'Kasa nie przyjęła' : 'Jeszcze nie'}
+          {autoAfter ? 'Kasa nie przyjęła' : 'Jeszcze nie'}
         </button>
         <button
           type="button"

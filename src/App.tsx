@@ -45,6 +45,10 @@ import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/vouc
 /** A code shown for less time was only looked at, not scanned at a till */
 const TILL_QUESTION_AFTER_MS = 5000;
 
+/** Automatic mode: short when the next voucher is waiting, longer for the only one */
+const AUTO_WITH_NEXT_S = 1;
+const AUTO_LAST_S = 3;
+
 export default function App() {
   const {
     vouchers,
@@ -81,7 +85,8 @@ export default function App() {
   // Automatic mode: the voucher just shown at the till, while the next one is already on the screen
   const [previousId, setPreviousId] = useState<string | null>(null);
   const shownAt = useRef(0);
-  const selectedAt = useRef(0);
+  // Until then a tap was meant for the buttons that were there before
+  const ignoreTapsUntil = useRef(0);
   const [sharedVoucher, setSharedVoucher] = useState<SharedVoucher | null>(null);
   const [incomingImage, setIncomingImage] = useState<File | null>(null);
   const clearIncomingImage = useCallback(() => setIncomingImage(null), []);
@@ -259,7 +264,7 @@ export default function App() {
   }, [showAtTill, selectedVoucherId]);
 
   useEffect(() => {
-    selectedAt.current = Date.now();
+    ignoreTapsUntil.current = Date.now() + 500;
   }, [selectedVoucherId]);
 
   const closeTill = () => {
@@ -296,11 +301,16 @@ export default function App() {
 
   const redeemPrevious = () => {
     setPreviousId(null);
-    selectedAt.current = Date.now();
+    // The countdown can end just when somebody reaches for an answer
+    ignoreTapsUntil.current = Date.now() + 1000;
     const previous = latestVouchers.current.find((v) => v.id === previousId);
     if (previous?.status !== 'active') return;
     if (!toggleRedeemed(previous.id)) return showToast(SAVE_ERROR);
-    showToast(`Zrealizowano ${formatPLN(previous.amount)}`, undoTo(previous));
+    showToast(`Zrealizowano ${formatPLN(previous.amount)}`, () => {
+      undoTo(previous)();
+      // Still at the till, so its code is needed again
+      setSelectedVoucherId((current) => current && previous.id);
+    });
   };
 
   const returnToPrevious = () => {
@@ -310,14 +320,15 @@ export default function App() {
 
   const declineAtTill = () => {
     setAskedAfter(null);
-    shownAt.current = selectedAt.current = Date.now();
+    shownAt.current = Date.now();
+    ignoreTapsUntil.current = Date.now() + 500;
   };
 
   const undoTo = (voucher: Voucher) => () =>
     showToast(restoreVoucher(voucher) ? 'Cofnięto zmianę' : SAVE_ERROR);
 
   /** The second tap of a double tap must not hit the button that has just appeared. */
-  const hasJustAppeared = () => Date.now() - selectedAt.current < 500;
+  const hasJustAppeared = () => Date.now() < ignoreTapsUntil.current;
 
   const handleToggleRedeemed = (voucher: Voucher) => {
     if (hasJustAppeared()) return;
@@ -357,14 +368,14 @@ export default function App() {
     question = {
       voucherId: previousVoucher.id,
       previous: formatPLN(previousVoucher.amount),
-      auto: true,
+      autoAfter: AUTO_WITH_NEXT_S,
       onAccepted: redeemPrevious,
       onNotYet: returnToPrevious,
     };
   } else if (selectedVoucher && askedAfter) {
     question = {
       voucherId: selectedVoucher.id,
-      auto: autoRedeem,
+      autoAfter: autoRedeem ? AUTO_LAST_S : undefined,
       // Who closed the code by themselves has finished paying
       onAccepted: () =>
         askedAfter === 'flip' ? redeemAtTill(selectedVoucher) : handleToggleRedeemed(selectedVoucher),
