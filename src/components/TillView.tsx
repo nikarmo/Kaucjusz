@@ -4,6 +4,7 @@ import { useFlipBack } from '../hooks/useFlipBack';
 import { useKeepAwake } from '../hooks/useKeepAwake';
 import { useShortHold } from '../hooks/useShortHold';
 import type { Voucher } from '../types/voucher';
+import { isFlipQuestionOn } from '../utils/flipSetting';
 import { formatPLN } from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
@@ -27,7 +28,7 @@ export const TillView: React.FC<TillViewProps> = ({
   onRedeem,
 }) => {
   useKeepAwake();
-  const { isScreenDown } = useFlipBack(onFlipBack);
+  const { isScreenDown } = useFlipBack(isFlipQuestionOn(), onFlipBack);
   // The scanner's glass may touch the screen
   const holdProps = useShortHold(() => {
     if (!isScreenDown()) onClose();

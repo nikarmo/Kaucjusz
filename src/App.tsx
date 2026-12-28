@@ -37,6 +37,7 @@ import {
 } from './utils/voucherParser';
 import { readVoucherLink, type SharedVoucher } from './utils/voucherLink';
 import { listenForSharedContent } from './utils/sharedContent';
+import { isFlipQuestionOn, requestMotionAccess } from './utils/flipSetting';
 import { shareVoucher, type ShareKind } from './utils/voucherShare';
 import { usableVouchers } from './utils/tillReminder';
 import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
@@ -857,7 +858,11 @@ export default function App() {
         voucher={selectedVoucher}
         onClose={closeDetails}
         onToggleRedeemed={() => selectedVoucher && handleToggleRedeemed(selectedVoucher)}
-        onShowAtTill={() => setShowAtTill(true)}
+        onShowAtTill={() => {
+          // iOS allows the question only in answer to this tap
+          if (isFlipQuestionOn()) void requestMotionAccess();
+          setShowAtTill(true);
+        }}
         onShare={handleShare}
         onEdit={(v) => {
           closeDetails();

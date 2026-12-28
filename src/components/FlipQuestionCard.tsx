@@ -1,0 +1,60 @@
+import React, { useState } from 'react';
+import { useFlipBack } from '../hooks/useFlipBack';
+import { isFlipQuestionOn, onIOS, requestMotionAccess, saveFlipQuestion } from '../utils/flipSetting';
+
+/** Turns on the question asked after the phone is picked up from a till scanner. */
+export const FlipQuestionCard: React.FC = () => {
+  const [on, setOn] = useState(isFlipQuestionOn);
+  const [error, setError] = useState('');
+  const [worked, setWorked] = useState(false);
+  // After a restart iOS gives no readings until the next permission
+  const [canTry, setCanTry] = useState(!onIOS());
+  useFlipBack(on, () => setWorked(true));
+
+  const change = async (next: boolean) => {
+    setError('');
+    setWorked(false);
+    // Asked before anything else, because iOS wants it to be the direct effect of a tap
+    if (next && !(await requestMotionAccess())) {
+      setError('iPhone nie dał zgody na czujnik ruchu. Zamknij całkiem Kaucjusza, otwórz go i spróbuj jeszcze raz.');
+      return;
+    }
+    saveFlipQuestion(next);
+    if (next) setCanTry(true);
+    setOn(next);
+  };
+
+  return (
+    <section className="bg-surface border border-line rounded-2xl p-5 space-y-2">
+      <label className="flex items-center justify-between gap-4 min-h-[44px]">
+        <span>
+          <span className="block font-display text-base font-semibold text-ink">
+            Pytanie po podniesieniu z czytnika
+          </span>
+          <span className="block text-xs text-muted mt-0.5">
+            Gdy położysz telefon z kodem ekranem w dół i go podniesiesz, Kaucjusz zapyta, czy kasa przyjęła kupon.
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => void change(e.target.checked)}
+          className="w-6 h-6 shrink-0 accent-brand-ink"
+        />
+      </label>
+      {onIOS() && (
+        <p className="text-xs text-muted">
+          iPhone poprosi o zgodę na czujnik ruchu. Może zapytać ponownie, gdy po ponownym otwarciu apki pokażesz kod.
+        </p>
+      )}
+      {on && canTry && (
+        <p role="status" className={`text-xs ${worked ? 'font-medium text-brand-ink' : 'text-muted'}`}>
+          {worked
+            ? 'Działa, podniesienie telefonu zostało wykryte.'
+            : 'Wypróbuj teraz: połóż telefon ekranem w dół na sekundę i podnieś.'}
+        </p>
+      )}
+      {error && <p className="text-xs font-medium text-danger">{error}</p>}
+    </section>
+  );
+};

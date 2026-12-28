@@ -13,6 +13,7 @@ import {
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 import type { TillReminderState } from '../hooks/useTillReminder';
 import { AppUpdateCard } from './AppUpdatePanel';
+import { FlipQuestionCard } from './FlipQuestionCard';
 import { HelpSection } from './HelpSection';
 import { TillReminderCard } from './TillReminderCard';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
@@ -348,6 +349,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
       )}
 
       {tillReminder.supported && <TillReminderCard state={tillReminder} />}
+      {navigator.maxTouchPoints > 0 && <FlipQuestionCard />}
 
       {/* Backup & Export */}
       <section className="bg-surface border border-line rounded-2xl p-5 space-y-4">
