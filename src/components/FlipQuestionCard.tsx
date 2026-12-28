@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useFlipBack } from '../hooks/useFlipBack';
 import { isFlipQuestionOn, onIOS, requestMotionAccess, saveFlipQuestion } from '../utils/flipSetting';
+import { SensorRecorder } from './SensorRecorder';
 
 /** Turns on the question asked after the phone is picked up from a till scanner. */
 export const FlipQuestionCard: React.FC = () => {
@@ -55,6 +56,7 @@ export const FlipQuestionCard: React.FC = () => {
         </p>
       )}
       {error && <p className="text-xs font-medium text-danger">{error}</p>}
+      <SensorRecorder />
     </section>
   );
 };
