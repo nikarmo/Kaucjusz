@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Maximize2, Pencil, RotateCcw, Share2, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clock, Copy, Image, Link, Maximize2, Pencil, RotateCcw, Share2, Trash2, X } from 'lucide-react';
 import { useSheetDrag } from '../hooks/useSheetDrag';
 import type { Voucher } from '../types/voucher';
+import type { ShareKind } from '../utils/voucherShare';
 import {
   formatBarcodeDisplay,
   formatFullDatePL,
@@ -16,13 +17,18 @@ interface VoucherDetailSheetProps {
   onClose: () => void;
   onToggleRedeemed: (id: string) => void;
   onShowAtTill: () => void;
-  onShare: (voucher: Voucher) => Promise<void>;
+  onShare: (voucher: Voucher, kind: ShareKind) => Promise<void>;
   onEdit: (voucher: Voucher) => void;
   onDelete: (id: string) => void;
 }
 
 const ACTION_CLASS =
   'flex-1 inline-flex flex-col items-center justify-center gap-1 min-h-[50px] px-2 py-1.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap';
+
+const SHARE_OPTIONS = [
+  { kind: 'image', label: 'Obrazek', hint: 'kod do kasy', Icon: Image },
+  { kind: 'link', label: 'Link', hint: 'do Kaucjusza', Icon: Link },
+] as const;
 
 export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
   voucher,
@@ -35,6 +41,7 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [choosingShare, setChoosingShare] = useState(false);
   const [sharing, setSharing] = useState(false);
 
   const close = () => {
@@ -254,17 +261,45 @@ export const VoucherDetailSheet: React.FC<VoucherDetailSheetProps> = ({
                 Potwierdź usunięcie
               </button>
             </div>
+          ) : choosingShare && !isRedeemed ? (
+            <div className="flex gap-2" role="group" aria-label="Co udostępnić">
+              {SHARE_OPTIONS.map(({ kind, label, hint, Icon }) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={sharing}
+                  onClick={() => {
+                    setSharing(true);
+                    void onShare(voucher, kind).finally(() => {
+                      setSharing(false);
+                      setChoosingShare(false);
+                    });
+                  }}
+                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[50px] px-2 py-1.5 rounded-xl border border-line-strong text-left text-ink hover:bg-surface-hover transition-colors whitespace-nowrap disabled:opacity-60"
+                >
+                  <Icon className="w-4 h-4 text-muted shrink-0" />
+                  <span>
+                    <span className="block text-sm font-medium">{label}</span>
+                    <span className="block text-[11px] leading-tight text-muted">{hint}</span>
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setChoosingShare(false)}
+                aria-label="Anuluj udostępnianie"
+                className="shrink-0 min-h-[50px] min-w-[44px] flex items-center justify-center rounded-xl text-muted hover:bg-surface-hover transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           ) : (
             <div className="flex gap-2">
               {!isRedeemed && (
                 <button
                   type="button"
-                  disabled={sharing}
-                  onClick={() => {
-                    setSharing(true);
-                    void onShare(voucher).finally(() => setSharing(false));
-                  }}
-                  className={`${ACTION_CLASS} border-line-strong text-ink hover:bg-surface-hover disabled:opacity-60`}
+                  onClick={() => setChoosingShare(true)}
+                  className={`${ACTION_CLASS} border-line-strong text-ink hover:bg-surface-hover`}
                 >
                   <Share2 className="w-4 h-4 text-muted shrink-0" />
                   <span>Udostępnij</span>

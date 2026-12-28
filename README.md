@@ -13,7 +13,7 @@ Kupony z butelkomatów w jednym miejscu. Skanujesz paragon z automatu, a przy ka
 - odczytuje kod, sklep, kwotę i datę z aparatu albo ze zdjęcia, także bez internetu,
 - pilnuje terminów ważności i pokazuje, ile pieniędzy czeka na odbiór,
 - pokazuje kod na pełnym ekranie, gotowy dla kasy,
-- udostępnia kupon linkiem lub obrazkiem,
+- udostępnia kupon jako obrazek z kodem do kasy albo link do zapisania w Kaucjuszu,
 - podsumowuje zwroty w każdym miesiącu.
 
 Wersja na Androida dodatkowo przypomina o kończących się kuponach. Może też przypomnieć o kuponie, gdy przy kasie otworzysz aplikację sklepu: Aldi, Biedronka, Carrefour, Kaufland, Lidl lub Żabka.

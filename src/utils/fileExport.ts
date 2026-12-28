@@ -4,6 +4,17 @@ import { Share } from '@capacitor/share';
 
 export type ExportOutcome = 'downloaded' | 'shared' | 'cancelled';
 
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 /**
  * Hands a text file over to the user. Android WebView ignores blob downloads,
  * so the native app writes the file to its cache and opens the system share
@@ -31,13 +42,6 @@ export async function exportTextFile(
     }
   }
 
-  const url = URL.createObjectURL(new Blob([content], { type: mime }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  downloadBlob(new Blob([content], { type: mime }), filename);
   return 'downloaded';
 }

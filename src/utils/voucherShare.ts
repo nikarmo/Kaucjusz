@@ -1,21 +1,13 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { downloadBlob } from './fileExport';
 import { renderVoucherImage } from './voucherImage';
 import { buildVoucherLink, type SharedVoucher } from './voucherLink';
-import { formatPLN, getVoucherExpiryInfo } from './voucherParser';
 
-export type ShareOutcome = 'shared' | 'copied' | 'cancelled';
-
-export function buildShareText(voucher: SharedVoucher): string {
-  const expiry = getVoucherExpiryInfo(voucher);
-  const until = expiry.dateIso ? `ważny do ${expiry.shortDate}` : 'bezterminowy';
-  return [
-    `Kupon ${voucher.store} · ${formatPLN(voucher.amount)} · ${until}`,
-    'Można go użyć tylko raz.',
-    `Zapisz w Kaucjuszu: ${buildVoucherLink(voucher)}`,
-  ].join('\n');
-}
+/** 'image' works at the till by itself, 'link' saves the voucher in Kaucjusz */
+export type ShareKind = 'image' | 'link';
+export type ShareOutcome = 'shared' | 'copied' | 'downloaded' | 'cancelled';
 
 function toBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -29,45 +21,54 @@ function toBase64(blob: Blob): Promise<string> {
 const isCancel = (err: unknown) =>
   err instanceof Error && (err.name === 'AbortError' || /cancel/i.test(err.message));
 
-/** Rejects when the voucher could be neither shared nor copied. */
-export async function shareVoucher(voucher: SharedVoucher): Promise<ShareOutcome> {
+async function shareNative(content: { url: string } | { files: string[] }, title: string): Promise<ShareOutcome> {
+  try {
+    await Share.share({ title, ...content });
+    return 'shared';
+  } catch (err) {
+    if (isCancel(err)) return 'cancelled';
+    throw err;
+  }
+}
+
+/** Undefined when the browser cannot share this content. */
+async function shareInBrowser(data: ShareData): Promise<ShareOutcome | undefined> {
+  if (typeof navigator.share !== 'function') return undefined;
+  if (data.files && !navigator.canShare?.({ files: data.files })) return undefined;
+  try {
+    await navigator.share(data);
+    return 'shared';
+  } catch (err) {
+    return isCancel(err) ? 'cancelled' : undefined;
+  }
+}
+
+/** Shares either the picture alone or the link alone. Rejects when neither sharing nor saving worked. */
+export async function shareVoucher(voucher: SharedVoucher, kind: ShareKind): Promise<ShareOutcome> {
   const title = `Kupon ${voucher.store}`;
-  const text = buildShareText(voucher);
-  // Without a picture the link still carries the whole voucher
-  const image = await renderVoucherImage(voucher).catch(() => null);
+  const isNative = Capacitor.isNativePlatform();
 
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const files = image
-        ? [
-            (
-              await Filesystem.writeFile({
-                path: 'kupon.png',
-                data: await toBase64(image),
-                directory: Directory.Cache,
-              })
-            ).uri,
-          ]
-        : undefined;
-      await Share.share({ title, text, files });
-      return 'shared';
-    } catch (err) {
-      if (isCancel(err)) return 'cancelled';
-      throw err;
-    }
+  if (kind === 'link') {
+    const url = buildVoucherLink(voucher);
+    if (isNative) return shareNative({ url }, title);
+    const outcome = await shareInBrowser({ url });
+    if (outcome) return outcome;
+    await navigator.clipboard.writeText(url);
+    return 'copied';
   }
 
-  if (typeof navigator.share === 'function') {
-    const files = image ? [new File([image], 'kupon.png', { type: 'image/png' })] : [];
-    const withImage = files.length > 0 && navigator.canShare?.({ files });
-    try {
-      await navigator.share(withImage ? { title, text, files } : { title, text });
-      return 'shared';
-    } catch (err) {
-      if (isCancel(err)) return 'cancelled';
-      // The browser refused to share; copying may still work
-    }
+  const image = await renderVoucherImage(voucher);
+  if (!image) throw new Error('This code cannot be drawn');
+  if (isNative) {
+    const { uri } = await Filesystem.writeFile({
+      path: 'kupon.png',
+      data: await toBase64(image),
+      directory: Directory.Cache,
+    });
+    return shareNative({ files: [uri] }, title);
   }
-  await navigator.clipboard.writeText(text);
-  return 'copied';
+  const outcome = await shareInBrowser({ files: [new File([image], 'kupon.png', { type: 'image/png' })] });
+  if (outcome) return outcome;
+  downloadBlob(image, 'kupon.png');
+  return 'downloaded';
 }

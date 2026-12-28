@@ -36,7 +36,7 @@ import {
 } from './utils/voucherParser';
 import { readVoucherLink, type SharedVoucher } from './utils/voucherLink';
 import { listenForSharedContent } from './utils/sharedContent';
-import { shareVoucher } from './utils/voucherShare';
+import { shareVoucher, type ShareKind } from './utils/voucherShare';
 import { usableVouchers } from './utils/tillReminder';
 import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
 
@@ -181,11 +181,12 @@ export default function App() {
     setPendingScan(result);
   };
 
-  const handleShare = async (voucher: Voucher) => {
+  const handleShare = async (voucher: Voucher, kind: ShareKind) => {
     try {
       const expiresAt = getVoucherExpiryInfo(voucher).dateIso;
-      const outcome = await shareVoucher({ ...voucher, expiresAt });
-      if (outcome === 'copied') showToast('Skopiowano opis i link do kuponu');
+      const outcome = await shareVoucher({ ...voucher, expiresAt }, kind);
+      if (outcome === 'copied') showToast('Skopiowano link do kuponu');
+      if (outcome === 'downloaded') showToast('Zapisano obrazek w pobranych plikach');
     } catch {
       showToast('Nie udało się udostępnić kuponu');
     }
@@ -814,6 +815,8 @@ export default function App() {
       />
 
       <VoucherDetailSheet
+        // Unfinished choices must not carry over to the next voucher
+        key={selectedVoucher?.id}
         voucher={selectedVoucher}
         onClose={closeDetails}
         onToggleRedeemed={() => selectedVoucher && handleToggleRedeemed(selectedVoucher)}
