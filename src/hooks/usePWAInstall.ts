@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isIOSDevice } from '../utils/platform';
+import { isIOSDevice, isStandalone } from '../utils/platform';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -13,10 +13,7 @@ export function usePWAInstall() {
   const [isAndroid, setIsAndroid] = useState(false);
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsInstalled(isStandalone);
+    setIsInstalled(isStandalone());
 
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(isIOSDevice(ua, window.navigator.maxTouchPoints));

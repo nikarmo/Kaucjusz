@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { AlertTriangle, Download, Smartphone, X } from 'lucide-react';
-import { buildAppIntentUrl, type SharedVoucher } from '../utils/voucherLink';
+import { AlertTriangle, Copy, Download, Smartphone, X } from 'lucide-react';
+import { isIOSDevice, isStandalone } from '../utils/platform';
+import { buildAppIntentUrl, buildVoucherLink, type SharedVoucher } from '../utils/voucherLink';
 import { formatPLN, getStorePreset, getVoucherExpiryInfo } from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
@@ -11,6 +12,50 @@ interface SharedVoucherSheetProps {
   onSave: () => void;
   onClose: () => void;
 }
+
+/**
+ * iOS always opens links in the browser, whose storage is separate from the home screen
+ * app, so there the voucher can only be carried over by the clipboard.
+ */
+const CopyToHomeScreenApp: React.FC<{ voucher: SharedVoucher }> = ({ voucher }) => {
+  const [result, setResult] = useState<'copied' | 'failed'>();
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  // On a small screen the instruction is below the edge
+  useEffect(() => {
+    if (result) statusRef.current?.scrollIntoView({ block: 'end' });
+  }, [result]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(buildVoucherLink(voucher));
+      setResult('copied');
+    } catch {
+      setResult('failed');
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={() => void copy()}
+        className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors"
+      >
+        <Copy className="w-4 h-4 text-muted shrink-0" />
+        <span>Skopiuj do apki Kaucjusz</span>
+      </button>
+      <p ref={statusRef} role="status" className="text-xs text-muted leading-relaxed text-center">
+        {result === 'copied' ? (
+          <span className="font-medium text-brand-ink">
+            Skopiowano. Otwórz Kaucjusza z ekranu początkowego i wybierz Skanuj → Wpisz kod → Wklej link.
+          </span>
+        ) : result === 'failed' ? (
+          'Nie udało się skopiować. Skopiuj link z wiadomości i wklej go w apce.'
+        ) : (
+          'Masz Kaucjusza na ekranie początkowym? Ma osobną listę kuponów, więc zapis tutaj się w nim nie pokaże.'
+        )}
+      </p>
+    </div>
+  );
+};
 
 /** Preview of a voucher opened from a link; nothing is saved without a tap. */
 export const SharedVoucherSheet: React.FC<SharedVoucherSheetProps> = ({
@@ -22,6 +67,7 @@ export const SharedVoucherSheet: React.FC<SharedVoucherSheetProps> = ({
   const preset = getStorePreset(voucher.store);
   const expiry = getVoucherExpiryInfo(voucher);
   const canOpenApp = !Capacitor.isNativePlatform() && /android/i.test(navigator.userAgent);
+  const isIOSBrowser = isIOSDevice(navigator.userAgent, navigator.maxTouchPoints) && !isStandalone();
   const warning = alreadySaved
     ? 'Masz już ten kupon w portfelu.'
     : expiry.state === 'expired'
@@ -98,6 +144,7 @@ export const SharedVoucherSheet: React.FC<SharedVoucherSheetProps> = ({
               <span>Otwórz w zainstalowanej aplikacji</span>
             </a>
           )}
+          {isIOSBrowser && <CopyToHomeScreenApp voucher={voucher} />}
         </div>
       </div>
     </div>

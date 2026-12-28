@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   Camera,
   CameraOff,
+  ClipboardPaste,
   Flashlight,
   ImageUp,
   Keyboard,
@@ -65,6 +67,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
   const [zoom2x, setZoom2x] = useState(false);
   const [autoScan, setAutoScan] = useState(false);
   const [manualCode, setManualCode] = useState('');
+  const [pasteError, setPasteError] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const [capturedPreviewUrl, setCapturedPreviewUrl] = useState<string | null>(null);
@@ -535,6 +538,19 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
     }
   };
 
+  const handlePaste = async () => {
+    setPasteError('');
+    let text: string;
+    try {
+      text = (await navigator.clipboard.readText()).trim();
+    } catch {
+      return setPasteError('Nie udało się wkleić. Przytrzymaj palec na polu powyżej i wybierz „Wklej”.');
+    }
+    const linked = findSharedVoucher(text);
+    if (linked !== undefined) onLink(linked);
+    else setPasteError('W schowku nie ma linku do kuponu.');
+  };
+
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = manualCode.trim();
@@ -854,6 +870,25 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
               Dalej — uzupełnij sklep i kwotę
             </button>
           </div>
+
+          {/* The Android app receives links directly */}
+          {!Capacitor.isNativePlatform() && typeof navigator.clipboard?.readText === 'function' && (
+            <div className="border-t border-line-soft pt-4">
+              <button
+                type="button"
+                onClick={() => void handlePaste()}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl border border-line-strong text-sm font-medium text-ink hover:bg-surface-hover transition-colors"
+              >
+                <ClipboardPaste className="w-4 h-4 text-muted shrink-0" />
+                <span>Wklej link</span>
+              </button>
+              {pasteError && (
+                <p role="alert" className="mt-2 text-xs text-danger">
+                  {pasteError}
+                </p>
+              )}
+            </div>
+          )}
         </form>
       )}
 

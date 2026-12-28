@@ -22,7 +22,7 @@ Wersja na Androida dodatkowo przypomina o kończących się kuponach. Może też
 
 - **Android, strona:** otwórz [stronę](https://nikarmo.github.io/Kaucjusz/) w Chrome i dotknij „Zainstaluj”.
 - **Android, APK:** pobierz [Kaucjusz.apk](https://nikarmo.github.io/Kaucjusz/Kaucjusz.apk) i zezwól na instalację z tego źródła. Android ostrzega tak przy każdej aplikacji spoza Sklepu Play. Wymaga Androida 8 lub nowszego, a o nowych wersjach powie sama aplikacja.
-- **iPhone:** otwórz [stronę](https://nikarmo.github.io/Kaucjusz/) w Safari, dotknij „Udostępnij” i „Do ekranu początkowego”.
+- **iPhone:** otwórz [stronę](https://nikarmo.github.io/Kaucjusz/) w Safari, dotknij „Udostępnij” i „Do ekranu początkowego”. Linki do kuponów iPhone otwiera zawsze w przeglądarce, która ma osobną listę. Dotknij tam „Skopiuj do apki Kaucjusz”, a w apce: Skanuj → Wpisz kod → „Wklej link”.
 
 ## Prywatność
 
