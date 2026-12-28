@@ -1,20 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { CheckCircle2, X } from 'lucide-react';
-import { useAutoAnswer } from '../hooks/useAutoAnswer';
 import { useFlipBack } from '../hooks/useFlipBack';
 import { useKeepAwake } from '../hooks/useKeepAwake';
 import { useShortHold } from '../hooks/useShortHold';
 import type { Voucher } from '../types/voucher';
-import { isAutoRedeemOn, isFlipQuestionOn } from '../utils/flipSetting';
+import { isFlipQuestionOn } from '../utils/flipSetting';
 import { formatPLN } from '../utils/voucherParser';
+import { AcceptedQuestion, type TillQuestion } from './AcceptedQuestion';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
 interface TillViewProps {
   voucher: Voucher;
-  /** Asks whether the voucher was accepted, with the code still ready for another try */
-  asking: boolean;
+  question?: TillQuestion;
   onFlipBack: () => void;
-  onNotYet: () => void;
   onClose: () => void;
   onRedeem: () => void;
 }
@@ -22,16 +20,13 @@ interface TillViewProps {
 /** Full-screen code for the till; always white for the scanner, and the screen stays on. */
 export const TillView: React.FC<TillViewProps> = ({
   voucher,
-  asking,
+  question,
   onFlipBack,
-  onNotYet,
   onClose,
   onRedeem,
 }) => {
   useKeepAwake();
   const { isScreenDown, wasTurnedSince } = useFlipBack(isFlipQuestionOn(), onFlipBack);
-  const [auto] = useState(isAutoRedeemOn);
-  const secondsLeft = useAutoAnswer(asking && auto && voucher.status === 'active', isScreenDown, onRedeem);
   // A finger on the screen of a phone laid on a scanner only holds the phone
   const holdProps = useShortHold((pressedAt) => {
     if (!wasTurnedSince(pressedAt)) onClose();
@@ -77,35 +72,13 @@ export const TillView: React.FC<TillViewProps> = ({
         <p className="px-5 text-center text-xs text-muted">Przytrzymaj chwilę ekran, aby zamknąć</p>
       </div>
 
-      {voucher.status === 'active' && asking && (
-        <div role="group" aria-labelledby="till-asking" className="px-5 pt-3 w-full sm:max-w-md mx-auto">
-          <h2 id="till-asking" role="status" className="text-center font-display text-lg font-bold">
-            Kasa przyjęła kupon?
-          </h2>
-          <p className="mb-3 text-center text-xs text-muted">
-            {auto && `Bez odpowiedzi oznaczę go za ${secondsLeft} s`}
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onNotYet}
-              className="flex-1 min-h-[52px] px-2 rounded-xl border border-line-strong text-sm font-medium hover:bg-surface-hover"
-            >
-              Jeszcze nie
-            </button>
-            <button
-              type="button"
-              onClick={onRedeem}
-              className="flex-[1.4] inline-flex items-center justify-center gap-2 min-h-[52px] px-2 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover whitespace-nowrap"
-            >
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>Tak, wykorzystany</span>
-            </button>
-          </div>
+      {voucher.status === 'active' && question && (
+        <div className="px-5 pt-3 w-full sm:max-w-md mx-auto">
+          <AcceptedQuestion key={question.voucherId} question={question} isScreenDown={isScreenDown} />
         </div>
       )}
 
-      {voucher.status === 'active' && !asking && (
+      {voucher.status === 'active' && !question && (
         <div className="px-5 pt-3">
           <button
             type="button"
