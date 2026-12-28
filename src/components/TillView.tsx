@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2, X } from 'lucide-react';
+import { useFlipBack } from '../hooks/useFlipBack';
 import { useKeepAwake } from '../hooks/useKeepAwake';
 import { useShortHold } from '../hooks/useShortHold';
 import type { Voucher } from '../types/voucher';
@@ -8,14 +9,29 @@ import { BarcodeCanvas } from './BarcodeCanvas';
 
 interface TillViewProps {
   voucher: Voucher;
+  /** Asks whether the voucher was accepted, with the code still ready for another try */
+  asking: boolean;
+  onFlipBack: () => void;
+  onNotYet: () => void;
   onClose: () => void;
   onRedeem: () => void;
 }
 
 /** Full-screen code for the till; always white for the scanner, and the screen stays on. */
-export const TillView: React.FC<TillViewProps> = ({ voucher, onClose, onRedeem }) => {
+export const TillView: React.FC<TillViewProps> = ({
+  voucher,
+  asking,
+  onFlipBack,
+  onNotYet,
+  onClose,
+  onRedeem,
+}) => {
   useKeepAwake();
-  const holdProps = useShortHold(onClose);
+  const { isScreenDown } = useFlipBack(onFlipBack);
+  // The scanner's glass may touch the screen
+  const holdProps = useShortHold(() => {
+    if (!isScreenDown()) onClose();
+  });
 
   return (
     <div
@@ -57,7 +73,32 @@ export const TillView: React.FC<TillViewProps> = ({ voucher, onClose, onRedeem }
         <p className="px-5 text-center text-xs text-muted">Przytrzymaj chwilę ekran, aby zamknąć</p>
       </div>
 
-      {voucher.status === 'active' && (
+      {voucher.status === 'active' && asking && (
+        <div role="group" aria-labelledby="till-asking" className="px-5 pt-3 w-full sm:max-w-md mx-auto">
+          <h2 id="till-asking" role="status" className="mb-3 text-center font-display text-lg font-bold">
+            Kasa przyjęła kupon?
+          </h2>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onNotYet}
+              className="flex-1 min-h-[52px] px-2 rounded-xl border border-line-strong text-sm font-medium hover:bg-surface-hover"
+            >
+              Jeszcze nie
+            </button>
+            <button
+              type="button"
+              onClick={onRedeem}
+              className="flex-[1.4] inline-flex items-center justify-center gap-2 min-h-[52px] px-2 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover whitespace-nowrap"
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>Tak, wykorzystany</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {voucher.status === 'active' && !asking && (
         <div className="px-5 pt-3">
           <button
             type="button"

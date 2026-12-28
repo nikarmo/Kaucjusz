@@ -252,7 +252,13 @@ export default function App() {
   const closeTill = () => {
     setShowAtTill(false);
     const wasShown = Date.now() - tillOpenedAt.current >= TILL_QUESTION_AFTER_MS;
-    setAskIfAccepted(wasShown && selectedVoucher?.status === 'active');
+    // Closing the code while being asked means "not yet"
+    setAskIfAccepted(!askIfAccepted && wasShown && selectedVoucher?.status === 'active');
+  };
+
+  const declineAtTill = () => {
+    setAskIfAccepted(false);
+    tillOpenedAt.current = Date.now();
   };
 
   const undoTo = (voucher: Voucher) => () =>
@@ -265,6 +271,18 @@ export default function App() {
       voucher.status === 'active' ? 'Oznaczono jako zrealizowany' : 'Przywrócono jako aktywny',
       undoTo(voucher)
     );
+  };
+
+  /** Several vouchers for one shop are used one after another. */
+  const redeemAtTill = (voucher: Voucher) => {
+    // The second tap of a double tap must not use up the voucher that has just appeared
+    if (Date.now() - tillOpenedAt.current < 800) return;
+    const next = usableVouchers(vouchers, voucher.store).find((v) => v.id !== voucher.id);
+    if (!next) return handleToggleRedeemed(voucher);
+    if (!toggleRedeemed(voucher.id)) return showToast(SAVE_ERROR);
+    setAskIfAccepted(false);
+    setSelectedVoucherId(next.id);
+    showToast(`Zrealizowano ${formatPLN(voucher.amount)}. To następny kupon.`, undoTo(voucher));
   };
 
   const saveShared = () => {
@@ -854,9 +872,18 @@ export default function App() {
 
       {selectedVoucher && showAtTill && (
         <TillView
+          // Differs from the key of the details, which are open underneath
+          key={`till-${selectedVoucher.id}`}
           voucher={selectedVoucher}
+          asking={askIfAccepted}
+          onFlipBack={() => {
+            // The message about the previous voucher would cover the question
+            setToast(null);
+            setAskIfAccepted(true);
+          }}
+          onNotYet={declineAtTill}
           onClose={closeTill}
-          onRedeem={() => handleToggleRedeemed(selectedVoucher)}
+          onRedeem={() => redeemAtTill(selectedVoucher)}
         />
       )}
 
