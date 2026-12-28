@@ -295,7 +295,8 @@ export default function App() {
   /** Several vouchers for one shop are used one after another. */
   const redeemAtTill = (voucher: Voucher) => {
     if (hasJustAppeared()) return;
-    const next = usableVouchers(vouchers, voucher.store).find((v) => v.id !== voucher.id);
+    // In the order of the list, so the one that expires first
+    const next = listVouchers(usableVouchers(vouchers, voucher.store), 'active').find((v) => v.id !== voucher.id);
     if (!next) return handleToggleRedeemed(voucher);
     if (!toggleRedeemed(voucher.id)) return showToast(SAVE_ERROR);
     setAskedAfter(null);
