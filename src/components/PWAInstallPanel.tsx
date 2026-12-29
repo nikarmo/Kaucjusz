@@ -11,6 +11,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
+import type { VoucherBackup } from '../hooks/useBackup';
 import type { NearbyStoreState } from '../hooks/useNearbyStore';
 import type { TillReminderState } from '../hooks/useTillReminder';
 import { AppUpdateCard } from './AppUpdatePanel';
@@ -23,8 +24,9 @@ import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import type { Voucher } from '../types/voucher';
 import type { ThemeSetting } from '../utils/theme';
 import { onIOS } from '../utils/flipSetting';
-import { exportTextFile } from '../utils/fileExport';
-import { exportVouchersToCSV } from '../utils/voucherParser';
+import { exportTextFile, type ExportOutcome } from '../utils/fileExport';
+import { REMIND_FROM } from '../utils/backup';
+import { exportVouchersToCSV, pluralVouchers } from '../utils/voucherParser';
 
 export const OfflineIndicator: React.FC = () => {
   const isOnline = useOnlineStatus();
@@ -147,6 +149,7 @@ interface AppSettingsViewProps {
   appUpdate: AppUpdateState;
   tillReminder: TillReminderState;
   nearbyStore: NearbyStoreState;
+  backup: VoucherBackup;
   vouchers: Voucher[];
   reminders: {
     supported: boolean;
@@ -162,6 +165,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   appUpdate,
   tillReminder,
   nearbyStore,
+  backup,
   vouchers,
   reminders,
   theme,
@@ -174,10 +178,10 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   const [reminderError, setReminderError] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
 
-  const runExport = async (content: string, filename: string, mime: string, downloadedText: string) => {
+  const runExport = async (run: () => Promise<ExportOutcome>, downloadedText: string) => {
     setFeedback(null);
     try {
-      const outcome = await exportTextFile(content, filename, mime);
+      const outcome = await run();
       if (outcome === 'cancelled') {
         setFeedback({ type: 'err', text: 'Anulowano — plik nie został zapisany.' });
       } else {
@@ -198,23 +202,12 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
     const csv = '\uFEFF' + exportVouchersToCSV(vouchers);
     const dateStamp = new Date().toISOString().slice(0, 10);
     void runExport(
-      csv,
-      `kaucjusz-kupony-${dateStamp}.csv`,
-      'text/csv;charset=utf-8;',
+      () => exportTextFile(csv, `kaucjusz-kupony-${dateStamp}.csv`, 'text/csv;charset=utf-8;'),
       'Pobrano zestawienie w formacie CSV (Excel).'
     );
   };
 
-  const handleExportJSON = () => {
-    const payload = JSON.stringify({ exportedAt: new Date().toISOString(), vouchers }, null, 2);
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    void runExport(
-      payload,
-      `kaucjusz-kopia-${dateStamp}.json`,
-      'application/json',
-      'Zapisano kopię zapasową JSON na urządzeniu.'
-    );
-  };
+  const handleExportJSON = () => void runExport(backup.save, 'Zapisano kopię zapasową JSON na urządzeniu.');
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -367,7 +360,10 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
           </h2>
           <p className="text-xs text-muted mt-1 tabular-nums">
             Aktualnie zapisane w telefonie: {vouchers.length}{' '}
-            {vouchers.length === 1 ? 'kupon' : vouchers.length >= 2 && vouchers.length <= 4 ? 'kupony' : 'kuponów'}.
+            {pluralVouchers(vouchers.length)}.{' '}
+            {backup.savedAt
+              ? `Ostatnia kopia: ${new Date(backup.savedAt).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+              : 'Nie masz jeszcze kopii.'}
           </p>
           <p className="mt-3 rounded-xl bg-warn-soft border border-warn-line text-warn text-xs leading-relaxed p-3.5">
             {Capacitor.isNativePlatform()
@@ -427,6 +423,21 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
             {feedback.text}
           </p>
         )}
+
+        <label className="flex items-center justify-between gap-4 min-h-[44px] border-t border-line-soft pt-3">
+          <span>
+            <span className="block text-sm font-medium text-ink">Przypominaj o kopii</span>
+            <span className="block text-xs text-muted mt-0.5">
+              Gdy uzbiera się {REMIND_FROM} ważnych kuponów bez kopii, zobaczysz to na liście kuponów.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={backup.remind}
+            onChange={(e) => backup.setRemind(e.target.checked)}
+            className="w-6 h-6 shrink-0 accent-brand-ink"
+          />
+        </label>
       </section>
 
       <HelpSection />
