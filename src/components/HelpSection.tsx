@@ -16,6 +16,7 @@ export const HelpSection: React.FC = () => (
       <ul className="mt-2 list-disc pl-4 space-y-1.5 text-xs text-muted leading-relaxed">
         <li>Kupony zostają na tym urządzeniu. Nie ma konta, reklam ani śledzenia.</li>
         <li>Zdjęcia paragonów odczytuje sam telefon, nie żaden serwer. Kaucjusz ich nie przechowuje.</li>
+        <li>Położenie, jeśli włączysz „Sklep w pobliżu”, sprawdza sam telefon. Kaucjusz go nie zapisuje ani nie wysyła.</li>
         <li>Kupon trafia do kogoś innego tylko wtedy, gdy go udostępnisz.</li>
         {Capacitor.isNativePlatform() && (
           <>

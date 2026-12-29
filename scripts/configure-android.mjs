@@ -23,6 +23,9 @@ function patchManifest() {
     '<uses-permission android:name="android.permission.CAMERA" />',
     '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />',
     '<uses-permission android:name="android.permission.VIBRATE" />',
+    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
+    '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
+    '<uses-feature android:name="android.hardware.location.gps" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
   ].filter((line) => !xml.includes(line));
@@ -33,7 +36,7 @@ function patchManifest() {
       `    ${additions.join('\n    ')}\n</manifest>`
     );
     fs.writeFileSync(manifestPath, xml, 'utf8');
-    console.log('Zaktualizowano AndroidManifest.xml (uprawnienia aparatu i aktualizacji).');
+    console.log('Zaktualizowano AndroidManifest.xml (uprawnienia aparatu, lokalizacji i aktualizacji).');
   }
 
   // Vouchers shared from other apps and opened from links

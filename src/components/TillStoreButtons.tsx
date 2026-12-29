@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react';
 import React, { useState } from 'react';
 import type { TillStore } from '../utils/voucherList';
 import { formatPLN, getStorePreset } from '../utils/voucherParser';
@@ -5,12 +6,17 @@ import { formatPLN, getStorePreset } from '../utils/voucherParser';
 const SHOWN_AT_FIRST = 4;
 
 /** One tap at the till: opens the first code of the chosen store on the full screen. */
-export const TillStoreButtons: React.FC<{ stores: TillStore[]; onOpen: (store: TillStore) => void }> = ({
-  stores,
-  onOpen,
-}) => {
+export const TillStoreButtons: React.FC<{
+  stores: TillStore[];
+  /** Chains around the phone, beginning with the closest one */
+  nearby: string[];
+  onOpen: (store: TillStore) => void;
+}> = ({ stores: allStores, nearby, onOpen }) => {
   const [showAll, setShowAll] = useState(false);
-  if (stores.length === 0) return null;
+  if (allStores.length === 0) return null;
+  const around = nearby.flatMap((name) => allStores.find(({ store }) => store === name) ?? []);
+  const here = around[0];
+  const stores = [...around.slice(1), ...allStores.filter((item) => !around.includes(item))];
   const hiddenCount = showAll ? 0 : Math.max(0, stores.length - SHOWN_AT_FIRST);
 
   return (
@@ -18,6 +24,21 @@ export const TillStoreButtons: React.FC<{ stores: TillStore[]; onOpen: (store: T
       <h2 id="till-stores" className="px-1 text-sm font-medium text-muted">
         Pokaż przy kasie
       </h2>
+      {here && (
+        <button
+          type="button"
+          onClick={() => onOpen(here)}
+          className="w-full min-h-[64px] px-4 py-2.5 flex items-center gap-3 rounded-xl bg-brand text-white text-left hover:bg-brand-hover active:scale-[0.98] transition-all"
+        >
+          <MapPin className="w-6 h-6 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-base font-semibold truncate">{here.store} jest w pobliżu</span>
+            <span className="block text-sm tabular-nums">
+              Pokaż kod · {formatPLN(here.amount)} ({here.count})
+            </span>
+          </span>
+        </button>
+      )}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {stores.slice(0, stores.length - hiddenCount).map((item) => {
           const preset = getStorePreset(item.store);

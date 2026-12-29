@@ -11,10 +11,12 @@ import {
   WifiOff,
 } from 'lucide-react';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
+import type { NearbyStoreState } from '../hooks/useNearbyStore';
 import type { TillReminderState } from '../hooks/useTillReminder';
 import { AppUpdateCard } from './AppUpdatePanel';
 import { FlipQuestionCard } from './FlipQuestionCard';
 import { HelpSection } from './HelpSection';
+import { NearbyStoreCard } from './NearbyStoreCard';
 import { ShortcutsReminderCard } from './ShortcutsReminderCard';
 import { TillReminderCard } from './TillReminderCard';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
@@ -144,6 +146,7 @@ const THEME_OPTIONS: { value: ThemeSetting; label: string }[] = [
 interface AppSettingsViewProps {
   appUpdate: AppUpdateState;
   tillReminder: TillReminderState;
+  nearbyStore: NearbyStoreState;
   vouchers: Voucher[];
   reminders: {
     supported: boolean;
@@ -158,6 +161,7 @@ interface AppSettingsViewProps {
 export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
   appUpdate,
   tillReminder,
+  nearbyStore,
   vouchers,
   reminders,
   theme,
@@ -352,6 +356,7 @@ export const AppSettingsView: React.FC<AppSettingsViewProps> = ({
 
       {tillReminder.supported && <TillReminderCard state={tillReminder} />}
       {onIOS() && <ShortcutsReminderCard />}
+      {navigator.maxTouchPoints > 0 && nearbyStore.supported && <NearbyStoreCard state={nearbyStore} />}
       {navigator.maxTouchPoints > 0 && <FlipQuestionCard />}
 
       {/* Backup & Export */}
