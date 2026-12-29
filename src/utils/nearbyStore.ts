@@ -71,6 +71,39 @@ export function storesAround(nearest: StoreDistance[], accuracy: number): string
   return nearest.filter(({ metres }) => metres <= limit).map(({ store }) => store);
 }
 
+/** A position from Wi-Fi and mobile networks this good needs no GPS */
+const GOOD_ROUGH_M = 100;
+const SAME_PLACE_M = 50;
+/** Without a good rough position GPS may be used this often */
+const GPS_PAUSE_MS = 5 * 60_000;
+
+function metresBetween(a: Position, b: Position): number {
+  const dy = (a.latitude - b.latitude) * METRES_PER_DEGREE;
+  const dx = (a.longitude - b.longitude) * METRES_PER_DEGREE * Math.cos((a.latitude * Math.PI) / 180);
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * What to do with a cheap, rough position while the app stays open: `keep` the
+ * last result, `use` the rough one, or ask for a `precise` one, which takes
+ * the most battery.
+ */
+export function planRecheck(
+  last: Position | null,
+  rough: Position | null,
+  sinceGpsMs: number
+): 'keep' | 'use' | 'precise' {
+  if (rough && rough.accuracy <= GOOD_ROUGH_M) {
+    const samePlace =
+      last !== null &&
+      last.accuracy <= GOOD_ROUGH_M &&
+      metresBetween(last, rough) <= Math.max(SAME_PLACE_M, rough.accuracy);
+    return samePlace ? 'keep' : 'use';
+  }
+  const surelyMoved = rough && last && metresBetween(last, rough) > rough.accuracy + last.accuracy;
+  return surelyMoved || sinceGpsMs >= GPS_PAUSE_MS ? 'precise' : 'keep';
+}
+
 export function formatDistance(metres: number): string {
   if (metres < 1000) return `${Math.max(10, Math.round(metres / 10) * 10)} m`;
   return `${(metres / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`;

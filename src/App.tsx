@@ -166,7 +166,7 @@ export default function App() {
   const summary = useMemo(() => summarizeVouchers(vouchers), [vouchers]);
   const tillStores = useMemo(() => listTillStores(vouchers), [vouchers]);
   const backup = useBackup(vouchers);
-  const nearbyStore = useNearbyStore(tillStores.length > 0);
+  const nearbyStore = useNearbyStore(tillStores.length > 0, activeTab === 'vouchers' && !selectedVoucherId);
   const listedVouchers = useMemo(
     () => listVouchers(vouchers, statusFilter),
     [vouchers, statusFilter]
