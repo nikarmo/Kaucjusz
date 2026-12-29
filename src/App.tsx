@@ -39,17 +39,13 @@ import {
 } from './utils/voucherParser';
 import { readVoucherLink, type SharedVoucher } from './utils/voucherLink';
 import { listenForSharedContent } from './utils/sharedContent';
-import { isAutoRedeemOn, isFlipQuestionOn, requestMotionAccess } from './utils/flipSetting';
+import { getAutoSeconds, isAutoRedeemOn, isFlipQuestionOn, requestMotionAccess } from './utils/flipSetting';
 import { shareVoucher, type ShareKind } from './utils/voucherShare';
 import { usableVouchers } from './utils/tillReminder';
 import { listTillStores, listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
 
 /** A code shown for less time was only looked at, not scanned at a till */
 const TILL_QUESTION_AFTER_MS = 5000;
-
-/** Automatic mode: short when the next voucher is waiting, longer for the only one */
-const AUTO_WITH_NEXT_S = 1;
-const AUTO_LAST_S = 3;
 
 export default function App() {
   const {
@@ -378,14 +374,14 @@ export default function App() {
     question = {
       voucherId: previousVoucher.id,
       previous: formatPLN(previousVoucher.amount),
-      autoAfter: AUTO_WITH_NEXT_S,
+      autoAfter: getAutoSeconds('next'),
       onAccepted: redeemPrevious,
       onNotYet: returnToPrevious,
     };
   } else if (selectedVoucher && askedAfter) {
     question = {
       voucherId: selectedVoucher.id,
-      autoAfter: autoRedeem ? AUTO_LAST_S : undefined,
+      autoAfter: autoRedeem ? getAutoSeconds('last') : undefined,
       // Who closed the code by themselves has finished paying
       onAccepted: () =>
         askedAfter === 'flip' ? redeemAtTill(selectedVoucher) : handleToggleRedeemed(selectedVoucher),
