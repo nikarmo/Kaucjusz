@@ -12,7 +12,7 @@ Kupony z butelkomatów w jednym miejscu. Skanujesz paragon z automatu, a przy ka
 
 - odczytuje kod, sklep, kwotę i datę z aparatu albo ze zdjęcia, także bez internetu, a gdy się nie uda, kod można wpisać ręcznie,
 - pilnuje terminów ważności i pokazuje, ile pieniędzy czeka na odbiór,
-- jednym dotknięciem sklepu otwiera jego pierwszy kod na całym ekranie,
+- jednym dotknięciem sklepu otwiera jego pierwszy kod na całym ekranie, a po włączeniu lokalizacji sam podpowiada sklep w pobliżu,
 - pokazuje kod na pełnym ekranie, gotowy dla kasy, a potem pyta, czy kupon został przyjęty,
 - wykrywa podniesienie telefonu z czytnika i przechodzi do następnego kuponu z tego samego sklepu, a po włączeniu „Oznaczaj automatycznie” sam oznacza poprzedni, z możliwością cofnięcia,
 - udostępnia kupon jako obrazek z kodem do kasy albo link do zapisania w Kaucjuszu,
@@ -34,6 +34,7 @@ Wersja na Androida dodatkowo przypomina o kończących się kuponach. Może też
 - Strona i APK są na GitHubie, więc GitHub, jak każdy hosting, widzi adres IP przy ich pobieraniu. Wersja na Androida łączy się z nim też, żeby sprawdzić aktualizacje.
 - Android może dołączyć dane aplikacji do kopii zapasowej telefonu na Twoim koncie Google.
 - **Aparat** służy tylko do skanowania.
+- **Lokalizacja** jest potrzebna tylko do podpowiadania sklepu w pobliżu, domyślnie wyłączonego. Położenie telefon porównuje u siebie z listą sklepów, a Kaucjusz go nie zapisuje ani nie wysyła. Samo ustalanie położenia to usługa telefonu, która może korzystać z serwerów Google lub Apple.
 - **Ułatwienia dostępu** są potrzebne tylko do przypomnienia przy kasie, domyślnie wyłączonego. Kaucjusz dowiaduje się wtedy, że otwarto jedną z wymienionych aplikacji sklepów albo ekran główny. Nie widzi ich treści.
 
 ## Zrób kopię kuponów
@@ -57,7 +58,9 @@ npm test
 npm run lint
 ```
 
-Budowanie APK opisuje [ANDROID_BUILD.md](ANDROID_BUILD.md).
+Budowanie APK opisuje [ANDROID_BUILD.md](ANDROID_BUILD.md). Listę sklepów w pobliżu odświeża `scripts/update-stores.py`.
+
+Położenie sklepów pochodzi z [Overture Maps](https://overturemaps.org), Places, głównie na licencji [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/), częściowo CC0 i Apache 2.0. Lista jest odsiana i zaokrąglona.
 
 ---
 

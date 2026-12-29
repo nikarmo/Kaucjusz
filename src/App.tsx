@@ -24,6 +24,7 @@ import { useAppUpdate } from './hooks/useAppUpdate';
 import { useBackButton } from './hooks/useBackButton';
 import { useExpiryReminders } from './hooks/useExpiryReminders';
 import { useTheme } from './hooks/useTheme';
+import { useNearbyStore } from './hooks/useNearbyStore';
 import { useTillReminder } from './hooks/useTillReminder';
 import { SAVE_ERROR, useVouchers } from './hooks/useVouchers';
 import type { AppTab, ParsedBarcodeResult, Voucher } from './types/voucher';
@@ -166,6 +167,7 @@ export default function App() {
   // Wallet view spans all months; monthly figures live in the stats tab
   const summary = useMemo(() => summarizeVouchers(vouchers), [vouchers]);
   const tillStores = useMemo(() => listTillStores(vouchers), [vouchers]);
+  const nearbyStore = useNearbyStore(tillStores.length > 0);
   const listedVouchers = useMemo(
     () => listVouchers(vouchers, statusFilter),
     [vouchers, statusFilter]
@@ -536,6 +538,7 @@ export default function App() {
 
               <TillStoreButtons
                 stores={tillStores}
+                nearby={nearbyStore.stores}
                 onOpen={({ firstId }) => {
                   setSelectedVoucherId(firstId);
                   openTill();
@@ -901,6 +904,7 @@ export default function App() {
             <AppSettingsView
               appUpdate={appUpdate}
               tillReminder={tillReminder}
+              nearbyStore={nearbyStore}
               vouchers={vouchers}
               reminders={reminders}
               theme={theme}
