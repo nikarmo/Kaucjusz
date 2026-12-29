@@ -7,10 +7,19 @@ on:
       - master
     tags:
       - 'v*'
+    # Opisy nie zmieniają apki, więc nie potrzebują nowego APK (tagi budują się zawsze)
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
   pull_request:
     branches:
       - main
       - master
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
 
 permissions:
