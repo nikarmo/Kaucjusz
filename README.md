@@ -39,7 +39,7 @@ Wersja na Androida dodatkowo przypomina o kończących się kuponach. Może też
 
 ## Zrób kopię kuponów
 
-Kupony są tylko w Twoim telefonie. Po odinstalowaniu aplikacji, wyczyszczeniu danych przeglądarki lub zgubieniu telefonu przepadną. W zakładce „Aplikacja” jest „Kopia JSON”, a „Import JSON” przywraca z niej kupony.
+Kupony są tylko w Twoim telefonie. Po odinstalowaniu aplikacji, wyczyszczeniu danych przeglądarki lub zgubieniu telefonu przepadną. W zakładce „Aplikacja” jest „Kopia JSON”, a „Import JSON” przywraca z niej kupony. Gdy uzbiera się 5 ważnych kuponów bez kopii, Kaucjusz o niej przypomni. Można to tam wyłączyć.
 
 ## Zgłaszanie problemów
 

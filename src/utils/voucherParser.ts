@@ -482,3 +482,10 @@ export function exportVouchersToCSV(vouchers: Voucher[]): string {
     .map((cols) => cols.map((c) => `"${String(c)}"`).join(';'))
     .join('\r\n');
 }
+
+/** 1 kupon, 2 kupony, 5 kuponów, 22 kupony */
+export function pluralVouchers(count: number): string {
+  if (count === 1) return 'kupon';
+  const few = count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14);
+  return few ? 'kupony' : 'kuponów';
+}

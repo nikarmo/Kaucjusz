@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { DamagedDataNotice } from './components/DamagedDataNotice';
 import { AppUpdateNotice } from './components/AppUpdatePanel';
+import { BackupNotice } from './components/BackupNotice';
 import { BarcodeScanner } from './components/BarcodeScanner';
 import { MonthlyStatsView } from './components/MonthlyStatsView';
 import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './components/PWAInstallPanel';
@@ -24,6 +25,7 @@ import { useAppUpdate } from './hooks/useAppUpdate';
 import { useBackButton } from './hooks/useBackButton';
 import { useExpiryReminders } from './hooks/useExpiryReminders';
 import { useTheme } from './hooks/useTheme';
+import { useBackup } from './hooks/useBackup';
 import { useNearbyStore } from './hooks/useNearbyStore';
 import { useTillReminder } from './hooks/useTillReminder';
 import { SAVE_ERROR, useVouchers } from './hooks/useVouchers';
@@ -163,6 +165,7 @@ export default function App() {
   // Wallet view spans all months; monthly figures live in the stats tab
   const summary = useMemo(() => summarizeVouchers(vouchers), [vouchers]);
   const tillStores = useMemo(() => listTillStores(vouchers), [vouchers]);
+  const backup = useBackup(vouchers);
   const nearbyStore = useNearbyStore(tillStores.length > 0);
   const listedVouchers = useMemo(
     () => listVouchers(vouchers, statusFilter),
@@ -541,6 +544,8 @@ export default function App() {
                 }}
               />
 
+              <BackupNotice backup={backup} />
+
               {/* Filter & Search Toolbar */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="grid grid-cols-3 gap-1 p-1 bg-track rounded-xl shrink-0">
@@ -901,10 +906,15 @@ export default function App() {
               appUpdate={appUpdate}
               tillReminder={tillReminder}
               nearbyStore={nearbyStore}
+              backup={backup}
               vouchers={vouchers}
               reminders={reminders}
               theme={theme}
-              onImportJSON={importVouchersFromJSON}
+              onImportJSON={(text) => {
+                const result = importVouchersFromJSON(text);
+                if (!result.error) backup.noteImport(text);
+                return result;
+              }}
               onClearAll={() => {
                 const ok = clearAllVouchers();
                 showToast(ok ? 'Wyczyszczono pamięć kuponów' : SAVE_ERROR);
