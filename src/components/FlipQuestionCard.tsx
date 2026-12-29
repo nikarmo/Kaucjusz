@@ -1,14 +1,47 @@
 import React, { useState } from 'react';
 import { useFlipBack } from '../hooks/useFlipBack';
 import {
+  AUTO_SECONDS,
+  type AutoCase,
+  getAutoSeconds,
   isAutoRedeemOn,
   isFlipQuestionOn,
   onIOS,
   requestMotionAccess,
   saveAutoRedeem,
   saveFlipQuestion,
+  saveAutoSeconds,
 } from '../utils/flipSetting';
 import { SensorRecorder } from './SensorRecorder';
+
+const SecondsPicker: React.FC<{ which: AutoCase; label: string }> = ({ which, label }) => {
+  const [value, setValue] = useState(() => getAutoSeconds(which));
+  return (
+    <div className="space-y-1.5">
+      <p id={`auto-${which}`} className="text-sm font-medium text-ink">
+        {label}
+      </p>
+      <div role="group" aria-labelledby={`auto-${which}`} className="flex p-1 rounded-xl bg-track">
+        {AUTO_SECONDS.map((seconds) => (
+          <button
+            key={seconds}
+            type="button"
+            aria-pressed={value === seconds}
+            onClick={() => {
+              saveAutoSeconds(which, seconds);
+              setValue(seconds);
+            }}
+            className={`flex-1 min-h-[44px] px-2 rounded-lg text-sm font-medium tabular-nums transition-colors ${
+              value === seconds ? 'bg-segment text-ink shadow-xs' : 'text-muted'
+            }`}
+          >
+            {seconds} s
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 /** Turns on the question asked after the phone is picked up from a till scanner. */
 export const FlipQuestionCard: React.FC = () => {
@@ -69,9 +102,8 @@ export const FlipQuestionCard: React.FC = () => {
           <span>
             <span className="block text-sm font-medium text-ink">Oznaczaj automatycznie</span>
             <span className="block text-xs text-muted">
-              Od razu pokaże się następny kod z tego sklepu, a ten po sekundzie sam trafi do użytych. Przy ostatnim
-              kuponie masz 3 sekundy na „Kasa nie przyjęła”. Pomyłkę cofnie „Cofnij”. Sprawdzaj
-              kwotę na kasie, bo Kaucjusz jej nie widzi.
+              Od razu pokaże się następny kod z tego sklepu, a ten po chwili sam trafi do użytych. Pomyłkę
+              cofnie „Cofnij”. Sprawdzaj kwotę na kasie, bo Kaucjusz jej nie widzi.
             </span>
           </span>
           <input
@@ -84,6 +116,13 @@ export const FlipQuestionCard: React.FC = () => {
             className="w-6 h-6 shrink-0 accent-brand-ink"
           />
         </label>
+      )}
+      {on && auto && (
+        <div className="space-y-3 pb-2">
+          <SecondsPicker which="next" label="Gdy czeka następny kupon, oznacz po" />
+          <SecondsPicker which="last" label="Ostatni lub jedyny kupon oznacz po" />
+          <p className="text-xs text-muted">Tyle masz czasu, żeby dotknąć „Kasa nie przyjęła”.</p>
+        </div>
       )}
       <SensorRecorder />
     </section>
