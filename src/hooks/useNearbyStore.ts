@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   loadStorePoints,
   nearestStores,
+  planRecheck,
   storesAround,
   USEFUL_ACCURACY_M,
+  type Position,
   type StoreDistance,
 } from '../utils/nearbyStore';
 
@@ -15,6 +17,9 @@ const GOOD_ACCURACY_M = 30;
 const FRESH_MS = 60_000;
 /** After this time the phone is probably somewhere else */
 const STALE_MS = 5 * 60_000;
+/** With the list open: a cheap look at the position, GPS only when it is needed */
+const RECHECK_MS = 60_000;
+const TICK_MS = 10_000;
 
 export type NearbyStatus =
   | { kind: 'idle' | 'searching' | 'denied' | 'unavailable' | 'failed' | 'inaccurate' }
@@ -28,14 +33,18 @@ function readSetting(): boolean {
   }
 }
 
-/** Compares the position with the built-in list of shops. The position is neither saved nor sent. */
-export function useNearbyStore(hasVouchers: boolean) {
+/** Compares the position with the built-in list of shops. The position is neither stored nor sent. */
+export function useNearbyStore(hasVouchers: boolean, listOpen: boolean) {
   const supported = 'geolocation' in navigator;
   const [enabled, setEnabledState] = useState(() => supported && readSetting());
   const [stores, setStores] = useState<string[]>([]);
   const [status, setStatus] = useState<NearbyStatus>({ kind: 'idle' });
   const stopWatching = useRef<() => void>(() => {});
   const foundAt = useRef(-Infinity);
+  const checkedAt = useRef(-Infinity);
+  const gpsAt = useRef(-Infinity);
+  const last = useRef<Position | null>(null);
+  const denied = useRef(false);
 
   const save = (on: boolean) => {
     try {
@@ -46,9 +55,20 @@ export function useNearbyStore(hasVouchers: boolean) {
     setEnabledState(on);
   };
 
+  const apply = useCallback((points: Uint16Array, position: Position) => {
+    const nearest = nearestStores(points, position);
+    last.current = position;
+    foundAt.current = Date.now();
+    setStores(storesAround(nearest, position.accuracy));
+    setStatus(
+      position.accuracy > USEFUL_ACCURACY_M ? { kind: 'inaccurate' } : { kind: 'found', nearest: nearest[0] }
+    );
+  }, []);
+
   const locate = useCallback(() => {
     stopWatching.current();
-    if (Date.now() - foundAt.current > STALE_MS) setStores([]);
+    checkedAt.current = gpsAt.current = Date.now();
+    denied.current = false;
     setStatus({ kind: 'searching' });
     let stopped = false;
     let found = false;
@@ -61,7 +81,9 @@ export function useNearbyStore(hasVouchers: boolean) {
     const giveUp = (kind: 'denied' | 'unavailable' | 'failed') => {
       if (stopped) return;
       stop();
-      if (!found) setStatus({ kind });
+      if (found) return;
+      if (Date.now() - foundAt.current > STALE_MS) setStores([]);
+      setStatus({ kind });
     };
     const timer = window.setTimeout(() => giveUp('unavailable'), WATCH_MS);
     const watch = navigator.geolocation.watchPosition(
@@ -69,13 +91,8 @@ export function useNearbyStore(hasVouchers: boolean) {
         void loadStorePoints().then(
           (points) => {
             if (stopped) return;
-            const nearest = nearestStores(points, coords);
             found = true;
-            foundAt.current = Date.now();
-            setStores(storesAround(nearest, coords.accuracy));
-            setStatus(
-              coords.accuracy > USEFUL_ACCURACY_M ? { kind: 'inaccurate' } : { kind: 'found', nearest: nearest[0] }
-            );
+            apply(points, coords);
             if (coords.accuracy <= GOOD_ACCURACY_M) stop();
           },
           () => giveUp('failed')
@@ -83,13 +100,14 @@ export function useNearbyStore(hasVouchers: boolean) {
       (err) => {
         // Without a permission nothing will change, other problems may still pass
         if (err.code !== err.PERMISSION_DENIED) return;
+        denied.current = true;
         setStores([]);
         giveUp('denied');
       },
       { enableHighAccuracy: true, maximumAge: 0 }
     );
     stopWatching.current = stop;
-  }, []);
+  }, [apply]);
 
   const setEnabled = (on: boolean) => {
     save(on);
@@ -100,6 +118,7 @@ export function useNearbyStore(hasVouchers: boolean) {
     }
     stopWatching.current();
     foundAt.current = -Infinity;
+    last.current = null;
     setStores([]);
     setStatus({ kind: 'idle' });
   };
@@ -115,6 +134,37 @@ export function useNearbyStore(hasVouchers: boolean) {
     document.addEventListener('visibilitychange', locateIfVisible);
     return () => document.removeEventListener('visibilitychange', locateIfVisible);
   }, [active, locate]);
+
+  useEffect(() => {
+    if (!active || !listOpen) return;
+    let ended = false;
+    const decide = (rough: Position | null, askedAt: number) => {
+      // The app was hidden, or a full check has begun in the meantime
+      if (ended || document.visibilityState !== 'visible' || gpsAt.current > askedAt) return;
+      const plan = planRecheck(last.current, rough, Date.now() - gpsAt.current);
+      if (plan === 'precise') locate();
+      else if (plan === 'use' && rough) {
+        void loadStorePoints().then(
+          (points) => !ended && apply(points, rough),
+          () => {} // Tried again with the next check
+        );
+      } else if (rough && rough.accuracy <= USEFUL_ACCURACY_M && last.current) foundAt.current = Date.now();
+    };
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      if (denied.current || document.visibilityState !== 'visible' || now - checkedAt.current < RECHECK_MS) return;
+      checkedAt.current = now;
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => decide(coords, now),
+        () => decide(null, now),
+        { enableHighAccuracy: false, maximumAge: TICK_MS, timeout: 15_000 }
+      );
+    }, TICK_MS);
+    return () => {
+      ended = true;
+      window.clearInterval(timer);
+    };
+  }, [active, listOpen, locate, apply]);
 
   useEffect(() => () => stopWatching.current(), []);
 

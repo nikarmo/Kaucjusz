@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import list from '../data/stores.json';
 import { TILL_SHOPS } from './tillReminder';
-import { formatDistance, nearestStores, storesAround } from './nearbyStore';
+import { formatDistance, nearestStores, planRecheck, storesAround } from './nearbyStore';
 import { getStorePreset } from './voucherParser';
 
 const at = (latitude: number, longitude: number, accuracy = 20) => ({ latitude, longitude, accuracy });
@@ -31,6 +31,21 @@ describe('nearby store', () => {
     expect(storesAround(nearest, 60)).toEqual(['Lidl', 'Aldi']);
     expect(storesAround(nearest, 250)).toEqual(['Lidl', 'Aldi']);
     expect(storesAround(nearest, 2000)).toEqual([]);
+  });
+
+  it('uses GPS again only when it is needed', () => {
+    const minute = 60_000;
+    const here = at(52.2, 21, 15);
+    // 0.001 of a degree is 111 m
+    expect(planRecheck(here, at(52.2002, 21, 30), 60 * minute)).toBe('keep');
+    expect(planRecheck(here, at(52.2008, 21, 95), minute)).toBe('keep');
+    expect(planRecheck(here, at(52.201, 21, 30), minute)).toBe('use');
+    expect(planRecheck(null, at(52.2, 21, 30), minute)).toBe('use');
+    expect(planRecheck(at(52.2, 21, 2000), at(52.2, 21, 30), minute)).toBe('use');
+    expect(planRecheck(here, at(52.203, 21, 800), minute)).toBe('keep');
+    expect(planRecheck(here, at(52.21, 21, 800), minute)).toBe('precise');
+    expect(planRecheck(here, null, minute)).toBe('keep');
+    expect(planRecheck(here, null, 5 * minute)).toBe('precise');
   });
 
   it('formats distances', () => {

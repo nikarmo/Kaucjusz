@@ -70,6 +70,10 @@ export const NearbyStoreCard: React.FC<{ state: NearbyStoreState }> = ({ state }
             Sprawdź teraz
           </button>
           <p className="text-xs text-muted">
+            Przy otwartej liście kuponów sprawdza położenie co minutę. Dla oszczędności baterii używa GPS tylko wtedy, gdy
+            Wi-Fi i sieć nie wystarczą.
+          </p>
+          <p className="text-xs text-muted">
             Lista: {Math.floor(count / 1000)} tys. sklepów, {listDate}. Nie wszystkie są na niej lub mogły się przenieść.
             Dane: Overture Maps.
           </p>
