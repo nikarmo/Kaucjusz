@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Voucher } from '../types/voucher';
-import { listVouchers, summarizeVouchers } from './voucherList';
+import { listTillStores, listVouchers, summarizeVouchers } from './voucherList';
 
 beforeEach(() => void vi.useFakeTimers({ now: new Date(2027, 0, 2, 12) }));
 afterEach(() => void vi.useRealTimers());
@@ -47,5 +47,14 @@ describe('voucher list', () => {
       expiredAmount: 10,
       redeemedAmount: 3,
     });
+  });
+
+  it('lists stores for the till without used and expired vouchers', () => {
+    const more = [...vouchers, v('b1', { store: 'Biedronka', amount: 8 }), v('a1', { store: 'Aldi', status: 'redeemed' })];
+    expect(listTillStores(more)).toEqual([
+      { store: 'Biedronka', amount: 8, count: 1, firstId: 'b1' },
+      { store: 'Lidl', amount: 3, count: 3, firstId: 'today' },
+    ]);
+    expect(listTillStores([v('old', { expiresAt: '2027-01-01' })])).toEqual([]);
   });
 });

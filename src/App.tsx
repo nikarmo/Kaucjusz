@@ -17,6 +17,7 @@ import { AppSettingsView, OfflineIndicator, PWAInstallButton } from './component
 import { SharedVoucherSheet } from './components/SharedVoucherSheet';
 import type { TillQuestion } from './components/AcceptedQuestion';
 import { TillView } from './components/TillView';
+import { TillStoreButtons } from './components/TillStoreButtons';
 import { VoucherDetailSheet } from './components/VoucherDetailSheet';
 import { VoucherFormSheet } from './components/VoucherFormSheet';
 import { useAppUpdate } from './hooks/useAppUpdate';
@@ -40,7 +41,7 @@ import { listenForSharedContent } from './utils/sharedContent';
 import { isAutoRedeemOn, isFlipQuestionOn, requestMotionAccess } from './utils/flipSetting';
 import { shareVoucher, type ShareKind } from './utils/voucherShare';
 import { usableVouchers } from './utils/tillReminder';
-import { listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
+import { listTillStores, listVouchers, summarizeVouchers, type StatusFilter } from './utils/voucherList';
 
 /** A code shown for less time was only looked at, not scanned at a till */
 const TILL_QUESTION_AFTER_MS = 5000;
@@ -164,6 +165,7 @@ export default function App() {
 
   // Wallet view spans all months; monthly figures live in the stats tab
   const summary = useMemo(() => summarizeVouchers(vouchers), [vouchers]);
+  const tillStores = useMemo(() => listTillStores(vouchers), [vouchers]);
   const listedVouchers = useMemo(
     () => listVouchers(vouchers, statusFilter),
     [vouchers, statusFilter]
@@ -266,6 +268,12 @@ export default function App() {
   useEffect(() => {
     ignoreTapsUntil.current = Date.now() + 500;
   }, [selectedVoucherId]);
+
+  const openTill = () => {
+    // iOS allows the question only in answer to this tap
+    if (isFlipQuestionOn()) void requestMotionAccess();
+    setShowAtTill(true);
+  };
 
   const closeTill = () => {
     setShowAtTill(false);
@@ -525,6 +533,14 @@ export default function App() {
                   </button>
                 </div>
               </section>
+
+              <TillStoreButtons
+                stores={tillStores}
+                onOpen={({ firstId }) => {
+                  setSelectedVoucherId(firstId);
+                  openTill();
+                }}
+              />
 
               {/* Filter & Search Toolbar */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -943,11 +959,7 @@ export default function App() {
         voucher={selectedVoucher}
         onClose={closeDetails}
         onToggleRedeemed={() => selectedVoucher && handleToggleRedeemed(selectedVoucher)}
-        onShowAtTill={() => {
-          // iOS allows the question only in answer to this tap
-          if (isFlipQuestionOn()) void requestMotionAccess();
-          setShowAtTill(true);
-        }}
+        onShowAtTill={openTill}
         onFlipBack={showAtTill || sharedVoucher ? undefined : askAfterFlip}
         question={showAtTill ? undefined : question}
         onShare={handleShare}
