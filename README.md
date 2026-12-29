@@ -12,6 +12,7 @@ Kupony z butelkomatów w jednym miejscu. Skanujesz paragon z automatu, a przy ka
 
 - odczytuje kod, sklep, kwotę i datę z aparatu albo ze zdjęcia, także bez internetu, a gdy się nie uda, kod można wpisać ręcznie,
 - pilnuje terminów ważności i pokazuje, ile pieniędzy czeka na odbiór,
+- jednym dotknięciem sklepu otwiera jego pierwszy kod na całym ekranie,
 - pokazuje kod na pełnym ekranie, gotowy dla kasy, a potem pyta, czy kupon został przyjęty,
 - wykrywa podniesienie telefonu z czytnika i przechodzi do następnego kuponu z tego samego sklepu, a po włączeniu „Oznaczaj automatycznie” sam oznacza poprzedni, z możliwością cofnięcia,
 - udostępnia kupon jako obrazek z kodem do kasy albo link do zapisania w Kaucjuszu,

@@ -55,3 +55,27 @@ export function summarizeVouchers(vouchers: Voucher[]) {
   }
   return summary;
 }
+
+export interface TillStore {
+  store: string;
+  amount: number;
+  count: number;
+  /** The one to show first, because it expires first */
+  firstId: string;
+}
+
+/** Stores whose vouchers can be used now, beginning with the highest amount. */
+export function listTillStores(vouchers: Voucher[]): TillStore[] {
+  const stores = new Map<string, TillStore>();
+  for (const v of listVouchers(vouchers, 'active')) {
+    if (getVoucherExpiryInfo(v).state === 'expired') continue;
+    const known = stores.get(v.store);
+    if (known) {
+      known.amount += v.amount;
+      known.count += 1;
+    } else {
+      stores.set(v.store, { store: v.store, amount: v.amount, count: 1, firstId: v.id });
+    }
+  }
+  return [...stores.values()].sort((a, b) => b.amount - a.amount);
+}
