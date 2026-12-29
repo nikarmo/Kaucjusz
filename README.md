@@ -4,9 +4,9 @@ Kupony z butelkomatów w jednym miejscu. Skanujesz paragon z automatu, a przy ka
 
 **[Otwórz Kaucjusza w przeglądarce](https://nikarmo.github.io/Kaucjusz/)** · [Pobierz APK na Androida](https://nikarmo.github.io/Kaucjusz/Kaucjusz.apk)
 
-| Lista kuponów | Kod do kasy | Przypomnienia |
-|---|---|---|
-| ![Lista kuponów z kwotami i terminami](docs/kupony.png) | ![Kod kreskowy na pełnym ekranie](docs/kasa.png) | ![Ustawienia przypomnienia przy kasie](docs/przypomnienie.png) |
+| Kupony i sklep w pobliżu | Kod do kasy | Następny po podniesieniu | Przypomnienia |
+|---|---|---|---|
+| ![Lista kuponów i przycisk sklepu, który jest w pobliżu](docs/kupony.png) | ![Kod kreskowy na pełnym ekranie](docs/kasa.png) | ![Kod następnego kuponu z pytaniem, czy kasa przyjęła poprzedni](docs/nastepny.png) | ![Ustawienia przypomnienia przy kasie](docs/przypomnienie.png) |
 
 ## Co potrafi
 
@@ -14,7 +14,7 @@ Kupony z butelkomatów w jednym miejscu. Skanujesz paragon z automatu, a przy ka
 - pilnuje terminów ważności i pokazuje, ile pieniędzy czeka na odbiór,
 - jednym dotknięciem sklepu otwiera jego pierwszy kod na całym ekranie, a po włączeniu lokalizacji sam podpowiada sklep w pobliżu,
 - pokazuje kod na pełnym ekranie, gotowy dla kasy, a potem pyta, czy kupon został przyjęty,
-- wykrywa podniesienie telefonu z czytnika i przechodzi do następnego kuponu z tego samego sklepu, a po włączeniu „Oznaczaj automatycznie” sam oznacza poprzedni, z możliwością cofnięcia,
+- wykrywa podniesienie telefonu z czytnika i przechodzi do następnego kuponu z tego samego sklepu, a po włączeniu „Oznaczaj automatycznie” sam oznacza poprzedni po wybranym czasie, z możliwością cofnięcia,
 - udostępnia kupon jako obrazek z kodem do kasy albo link do zapisania w Kaucjuszu,
 - podsumowuje zwroty w każdym miesiącu i eksportuje kupony do pliku CSV, czyli do arkusza,
 - ma jasny i ciemny motyw.
