@@ -9,6 +9,7 @@ import {
   formatDateTimePL,
   formatPLN,
   getStorePreset,
+  parseDepositBarcode,
 } from '../utils/voucherParser';
 import { BarcodeCanvas } from './BarcodeCanvas';
 
@@ -35,6 +36,14 @@ function toDateTimeLocalValue(iso: string): string {
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const FOUND_PREFIX = 'Rozpoznano: ';
+
+/** Names the store also when it comes from the barcode, because the store buttons are further down */
+function describeFound(store: string | undefined, amount: number | undefined): string {
+  const found = [store, amount === undefined ? undefined : formatPLN(amount)].filter(Boolean).join(' · ');
+  return found && `${FOUND_PREFIX}${found}`;
 }
 
 export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
@@ -96,10 +105,11 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     try {
       const res = await extractReceiptDataFromBlob(blob, rotationDeg);
       if (run !== ocrRunRef.current) return;
-      const foundParts: string[] = [];
 
       // What the barcode says is more reliable than text read from a photo
       const fromCode = forceOverwrite ? null : initialScan;
+      let foundStore = userTouchedStoreRef.current ? undefined : initialScan?.detectedStore;
+      let foundAmount = fromCode?.detectedAmount;
 
       if (
         res.store &&
@@ -107,7 +117,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         (forceOverwrite || !userTouchedStoreRef.current)
       ) {
         applyStoreValue(res.store);
-        foundParts.push(res.store);
+        foundStore = res.store;
       }
       if (
         res.amount !== undefined &&
@@ -115,7 +125,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         (forceOverwrite || !userTouchedAmountRef.current)
       ) {
         setAmountInput(res.amount.toFixed(2).replace('.', ','));
-        foundParts.push(formatPLN(res.amount));
+        foundAmount = res.amount;
       }
       if (res.bottlesCount !== undefined && (forceOverwrite || !userTouchedBottlesRef.current)) {
         setBottlesInput(String(res.bottlesCount));
@@ -134,8 +144,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         setIssuedDate(res.issuedDate);
       }
 
-      if (foundParts.length > 0) {
-        setOcrStatus(`Odczytano ze zdjęcia: ${foundParts.join(' · ')}`);
+      const isPhotoUseful = res.store !== undefined || res.amount !== undefined;
+      if (isPhotoUseful || (!forceOverwrite && (foundStore || foundAmount !== undefined))) {
+        setOcrStatus(describeFound(foundStore, foundAmount));
       } else if (forceOverwrite) {
         setOcrStatus('Nie udało się odczytać sklepu ani kwoty ze zdjęcia — wpisz je ręcznie.');
       } else {
@@ -245,12 +256,27 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     setAmountInput(next.toFixed(2).replace('.', ','));
   };
 
+  const handleCodeChange = (value: string) => {
+    setCode(value);
+    if (editingVoucher || userTouchedStoreRef.current) return;
+    const { detectedStore } = parseDepositBarcode(value, format);
+    if (detectedStore) applyStoreValue(detectedStore);
+  };
+
   const handleManualOcrFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     await runReceiptOcr(file, true);
   };
+
+  const missingHint = !ocrStatus.startsWith(FOUND_PREFIX)
+    ? ''
+    : !store
+      ? '. Sklep zaznacz niżej.'
+      : !amountInput.trim()
+        ? '. Kwotę wpisz niżej.'
+        : '';
 
   const sanitizedCandidate = sanitizeBarcodeText(code, format);
   const hasAimPrefix = code.trim() !== sanitizedCandidate;
@@ -352,7 +378,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 autoComplete="off"
                 spellCheck={false}
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => handleCodeChange(e.target.value)}
                 placeholder="np. 201000002000501125216299"
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong bg-surface font-mono tabular-nums text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink focus:border-brand-ink"
               />
@@ -373,8 +399,8 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-hover border border-line rounded-xl px-3.5 py-2.5">
             <div className="flex items-center gap-2 min-w-0 text-xs text-ink-soft">
               {ocrBusy && <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-ink shrink-0" />}
-              <span className="truncate">
-                {ocrStatus ||
+              <span>
+                {(ocrStatus && ocrStatus + missingHint) ||
                   initialScan?.detectedHint ||
                   'Możesz automatycznie odczytać sklep i kwotę ze zdjęcia paragonu'}
               </span>
