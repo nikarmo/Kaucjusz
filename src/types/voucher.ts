@@ -36,15 +36,6 @@ export interface ParsedBarcodeResult {
   detectedIssuedDate?: string; // YYYY-MM-DD
   receiptImageBlob?: Blob;
   receiptRotationDeg?: number;
-  pendingOcrPromise?: Promise<{
-    store?: string;
-    amount?: number;
-    bottlesCount?: number;
-    expiryDate?: string;
-    issuedDate?: string;
-    validityDays?: number;
-    rawText: string;
-  }>;
 }
 
 export interface MonthSummary {

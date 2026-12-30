@@ -1,5 +1,5 @@
 import { createWorker, type Worker } from 'tesseract.js';
-import { estimateBarcodeDeskewAngles } from './barcodeDecoder';
+import { decodeBarcodeFromCanvas, estimateBarcodeDeskewAngles } from './barcodeDecoder';
 import { toIsoDate } from './dates';
 import { findIssueDate } from './issueDate';
 
@@ -75,6 +75,8 @@ async function getOcrWorker(): Promise<Worker> {
         try {
           await worker.setParameters({
             user_defined_dpi: '150',
+            // Every line would be read again in inverted colours; black bars are cut out below
+            invert_threshold: '0',
           });
         } catch {
           // Ignore optional parameter failure
@@ -465,6 +467,15 @@ function readingScore(result: ReceiptOcrResult): number {
   return isVoucher ? 1 : 0;
 }
 
+async function findRotation(img: HTMLImageElement): Promise<number | undefined> {
+  const scale = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  canvas.getContext('2d', { willReadFrequently: true })?.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return (await decodeBarcodeFromCanvas(canvas).catch(() => null))?.rotationDeg;
+}
+
 /**
  * Prepares a deskewed, auto-cropped, contrast-enhanced grayscale image (~960px) and runs
  * client-side Tesseract OCR to extract store name, refund amount, and bottle count.
@@ -498,9 +509,14 @@ export async function extractReceiptDataFromBlob(
 
     const baseImgData = bctx.getImageData(0, 0, w, h);
 
-    // Use the angle from the barcode decoder, or estimate it from the image
+    // The barcode says exactly how the photo is turned; without it the angle is a guess
     const peaks = estimateBarcodeDeskewAngles(baseImgData);
-    let angle = rotationDeg ?? peaks.find((a) => Math.abs(a) >= 7 && Math.abs(a) <= 48) ?? 0;
+    const known = rotationDeg ?? (await findRotation(img));
+    const isStraight = peaks.length === 0 || Math.abs(peaks[0]) < 7;
+    let angle =
+      known ?? (isStraight ? 0 : (peaks.find((a) => Math.abs(a) >= 7 && Math.abs(a) <= 48) ?? 0));
+    // Turning blurs small print more than such a tilt disturbs reading
+    if (Math.abs(angle) < 3) angle = 0;
 
     // Locate bright paper bounds to skip noisy background (carpet, basket, hand)
     const paperCrop = findReceiptPaperCrop(baseImgData);
@@ -570,7 +586,7 @@ export async function extractReceiptDataFromBlob(
     };
 
     // The estimated tilt can be wrong for a straight photo
-    if (rotationDeg === undefined && angle !== 0 && readingScore(parsed) < 3) await tryAngle(0);
+    if (known === undefined && angle !== 0 && readingScore(parsed) < 3) await tryAngle(0);
 
     // Perspective can make the text tilt more than the barcode
     if (readingScore(parsed) === 0 && Math.abs(angle) >= 6 && Math.abs(angle) <= 45) {

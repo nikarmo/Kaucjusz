@@ -27,11 +27,7 @@ import {
   openCamera,
   queryCameraPermission,
 } from '../utils/cameraAccess';
-import {
-  extractReceiptDataFromBlob,
-  prewarmReceiptOcr,
-  type ReceiptOcrResult,
-} from '../utils/receiptOcr';
+import { prewarmReceiptOcr } from '../utils/receiptOcr';
 import { findSharedVoucher, type SharedVoucher } from '../utils/voucherLink';
 import { parseDepositBarcode } from '../utils/voucherParser';
 
@@ -154,8 +150,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
       decodedText: string,
       formatName?: string,
       receiptImageBlob?: Blob,
-      receiptRotationDeg?: number,
-      pendingOcrPromise?: Promise<ReceiptOcrResult>
+      receiptRotationDeg?: number
     ) => {
       const now = Date.now();
       const trimmed = decodedText.trim();
@@ -175,9 +170,6 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
       }
       if (receiptRotationDeg !== undefined) {
         parsed.receiptRotationDeg = receiptRotationDeg;
-      }
-      if (pendingOcrPromise) {
-        parsed.pendingOcrPromise = pendingOcrPromise;
       }
       clearCapturedPreview();
       onDetected(parsed);
@@ -415,13 +407,14 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
       });
 
       try {
-        // Start offline OCR in parallel on the background worker while ZXing decodes the barcode
-        const ocrPromise = extractReceiptDataFromBlob(file);
+        // The engine loads while the barcode is decoded, which takes much less time than the
+        // text and gives the angle of the photo, so that the text is read only once
+        prewarmReceiptOcr();
         const result = await decodeBarcodeFromFile(file);
         if (!mountedRef.current) return;
 
         if (result) {
-          handleDecoded(result.text, result.format, file, result.rotationDeg, ocrPromise);
+          handleDecoded(result.text, result.format, file, result.rotationDeg);
         } else {
           setPhotoError(
             'Nie udało się odczytać kodu kreskowego z tego zdjęcia. Zrób wyraźniejsze zdjęcie całego kuponu lub wpisz kod ręcznie.'
