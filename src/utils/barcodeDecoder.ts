@@ -10,6 +10,7 @@ import { isQrFormat } from './qrMatrix';
 export interface DecodedBarcode {
   text: string;
   format: string;
+  /** Clockwise turn of the photo that makes the voucher upright, from -180 to 180 */
   rotationDeg?: number;
 }
 
@@ -342,7 +343,25 @@ async function runZxing(imageData: ImageData, extra?: Partial<ReaderOptions>): P
   return {
     text: cleaned,
     format: normalizeFormatName(valid.format),
+    rotationDeg: -valid.orientation,
   };
+}
+
+const normalizeAngle = (deg: number) => {
+  const norm = ((deg % 360) + 360) % 360;
+  return norm > 180 ? norm - 360 : norm;
+};
+
+/**
+ * A linear code read by ZXing says only which way up the photo is (in steps of 90°),
+ * and the tilt of the bars only how much it leans. Together they give the exact turn.
+ */
+export function uprightAngle(turn: number, barAngles: number[]): number {
+  for (const bar of barAngles) {
+    const lean = ((((bar - turn) % 180) + 270) % 180) - 90;
+    if (Math.abs(lean) <= 45) return normalizeAngle(turn + lean);
+  }
+  return normalizeAngle(turn);
 }
 
 /**
@@ -358,6 +377,15 @@ export async function decodeBarcodeFromCanvas(
 ): Promise<DecodedBarcode | null> {
   // 1. Hardware BarcodeDetector (Android ML Kit / Chrome)
   const nativeDetector = getNativeBarcodeDetector();
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  let imageData: ImageData | undefined;
+  const pixels = () => (imageData ??= ctx.getImageData(0, 0, canvas.width, canvas.height));
+  const withAngle = (hit: DecodedBarcode): DecodedBarcode =>
+    hit.rotationDeg === undefined
+      ? hit
+      : { ...hit, rotationDeg: uprightAngle(hit.rotationDeg, barAnglesOf(canvas)) };
+
   if (nativeDetector) {
     try {
       const detected = await nativeDetector.detect(canvas);
@@ -365,10 +393,9 @@ export async function decodeBarcodeFromCanvas(
       if (hit) {
         const cleaned = sanitizeBarcodeText(hit.rawValue, hit.format);
         if (cleaned) {
-          return {
-            text: cleaned,
-            format: normalizeFormatName(hit.format),
-          };
+          // It does not tell reliably which way up the code is
+          const rotationDeg = (await runZxing(pixels()).catch(() => null))?.rotationDeg;
+          return withAngle({ text: cleaned, format: normalizeFormatName(hit.format), rotationDeg });
         }
       }
     } catch {
@@ -376,22 +403,18 @@ export async function decodeBarcodeFromCanvas(
     }
   }
 
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
   // 2. Direct ZXing-C++ WASM pass
-  const direct = await runZxing(imageData);
-  if (direct) return direct;
+  const direct = await runZxing(pixels());
+  if (direct) return withAngle(direct);
 
   // 3. Thermal Receipt 1D Booster (handles dense 19-digit Lidl/RVM CODE-128 barcodes)
   if (options?.runThermalBooster !== false) {
-    const candidates = find1DBarcodeCandidates(imageData);
+    const candidates = find1DBarcodeCandidates(pixels());
     for (const box of candidates) {
       for (const trimOutsidePaper of [true, false]) {
-        const strip = buildEnhanced1DStrip(imageData, box, 2.5, trimOutsidePaper);
+        const strip = buildEnhanced1DStrip(pixels(), box, 2.5, trimOutsidePaper);
         const hit = await runZxing(strip, { tryRotate: false, tryDownscale: false, minLineCount: 2 });
-        if (hit) return hit;
+        if (hit) return withAngle(hit);
       }
     }
   }
@@ -474,6 +497,19 @@ export function estimateBarcodeDeskewAngles(img: ImageData): number[] {
   return selected;
 }
 
+/** Measured on a reduced photo, because grain and JPEG blocks mislead it in a large one. */
+function barAnglesOf(source: HTMLCanvasElement): number[] {
+  const scale = Math.min(1, 960 / Math.max(source.width, source.height));
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.round(source.width * scale));
+  small.height = Math.max(1, Math.round(source.height * scale));
+  const ctx = small.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return [];
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, small.width, small.height);
+  return estimateBarcodeDeskewAngles(ctx.getImageData(0, 0, small.width, small.height));
+}
+
 function renderRotatedCanvas(
   source: HTMLCanvasElement,
   angleDeg: number,
@@ -515,17 +551,14 @@ function renderRotatedCanvas(
 export async function decodeTiltedBarcodeFromCanvas(
   canvas: HTMLCanvasElement
 ): Promise<DecodedBarcode | null> {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return null;
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const peaks = estimateBarcodeDeskewAngles(imageData);
+  const peaks = barAnglesOf(canvas);
   const primary = peaks.find((deg) => Math.abs(deg) >= 6 && Math.abs(deg) <= 84);
   if (primary === undefined) return null;
 
   const rotCanvas = renderRotatedCanvas(canvas, primary, 1500);
   const hit = await decodeBarcodeFromCanvas(rotCanvas, { runThermalBooster: true });
   if (hit) {
-    return { ...hit, rotationDeg: primary };
+    return { ...hit, rotationDeg: normalizeAngle(primary + (hit.rotationDeg ?? 0)) };
   }
   return null;
 }
@@ -569,11 +602,10 @@ export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode 
 
     // 1. Upright pass (Native + ZXing + Thermal 1D Booster)
     const upright = await decodeBarcodeFromCanvas(canvas, { runThermalBooster: true });
-    if (upright) return { ...upright, rotationDeg: 0 };
+    if (upright) return upright;
 
     // 2. Estimate dominant bar tilt angles from Sobel gradients
-    const imageData = ctx.getImageData(0, 0, w, h);
-    const sobelPeaks = estimateBarcodeDeskewAngles(imageData);
+    const sobelPeaks = barAnglesOf(canvas);
 
     const rawCandidates: number[] = [];
     if (sobelPeaks.length > 0) {
@@ -602,7 +634,7 @@ export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode 
         runThermalBooster: idx < 4,
       });
       if (hit) {
-        return { ...hit, rotationDeg: deg };
+        return { ...hit, rotationDeg: normalizeAngle(deg + (hit.rotationDeg ?? 0)) };
       }
     }
 

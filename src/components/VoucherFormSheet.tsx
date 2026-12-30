@@ -88,16 +88,13 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   const runReceiptOcr = async (
     blob: Blob,
     forceOverwrite = false,
-    rotationDeg?: number,
-    existingPromise?: ParsedBarcodeResult['pendingOcrPromise']
+    rotationDeg?: number
   ) => {
     const run = ++ocrRunRef.current;
     setOcrBusy(true);
     setOcrStatus('Odczytywanie sklepu i kwoty ze zdjęcia...');
     try {
-      const res = existingPromise
-        ? await existingPromise
-        : await extractReceiptDataFromBlob(blob, rotationDeg);
+      const res = await extractReceiptDataFromBlob(blob, rotationDeg);
       if (run !== ocrRunRef.current) return;
       const foundParts: string[] = [];
 
@@ -215,12 +212,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
       // The photo fills in what the code lacks: store, amount, issue or expiry date
       if (initialScan.receiptImageBlob) {
-        void runReceiptOcr(
-          initialScan.receiptImageBlob,
-          false,
-          initialScan.receiptRotationDeg,
-          initialScan.pendingOcrPromise
-        );
+        void runReceiptOcr(initialScan.receiptImageBlob, false, initialScan.receiptRotationDeg);
       }
     }
   }, [isOpen, initialScan, editingVoucher]);
