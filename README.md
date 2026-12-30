@@ -4,13 +4,14 @@ Kupony z butelkomatów w jednym miejscu. Skanujesz paragon z automatu, a przy ka
 
 **[Otwórz Kaucjusza w przeglądarce](https://nikarmo.github.io/Kaucjusz/)** · [Pobierz APK na Androida](https://nikarmo.github.io/Kaucjusz/Kaucjusz.apk)
 
-| Kupony i sklep w pobliżu | Kod do kasy | Następny po podniesieniu | Przypomnienia |
-|---|---|---|---|
-| ![Lista kuponów i przycisk sklepu, który jest w pobliżu](docs/kupony.png) | ![Kod kreskowy na pełnym ekranie](docs/kasa.png) | ![Kod następnego kuponu z pytaniem, czy kasa przyjęła poprzedni](docs/nastepny.png) | ![Ustawienia przypomnienia przy kasie](docs/przypomnienie.png) |
+| Zapis po skanie | Kupony i sklep w pobliżu | Kod do kasy | Następny po podniesieniu | Przypomnienia |
+|---|---|---|---|---|
+| ![Formularz z odczytanym kodem, sklepem, kwotą i terminem oraz przyciskiem zapisu](docs/zapis.png) | ![Lista kuponów i przycisk sklepu, który jest w pobliżu](docs/kupony.png) | ![Kod kreskowy na pełnym ekranie](docs/kasa.png) | ![Kod następnego kuponu z pytaniem, czy kasa przyjęła poprzedni](docs/nastepny.png) | ![Ustawienia przypomnienia przy kasie](docs/przypomnienie.png) |
 
 ## Co potrafi
 
-- odczytuje kod, sklep, kwotę i datę z aparatu albo ze zdjęcia, także bez internetu, a gdy się nie uda, kod można wpisać ręcznie,
+- odczytuje kod, sklep, kwotę i datę z aparatu albo ze zdjęcia, także bez internetu,
+- po udanym odczycie zapisuje kupon jednym dotknięciem, a gdy czegoś brakuje, mówi, co uzupełnić ręcznie,
 - pilnuje terminów ważności i pokazuje, ile pieniędzy czeka na odbiór,
 - jednym dotknięciem sklepu otwiera jego pierwszy kod na całym ekranie, a po włączeniu lokalizacji sam podpowiada sklep w pobliżu,
 - pokazuje kod na pełnym ekranie, gotowy dla kasy, a potem pyta, czy kupon został przyjęty,
@@ -42,6 +43,8 @@ Wersja na Androida dodatkowo przypomina o kończących się kuponach. Może też
 Kupony są tylko w Twoim telefonie. Po odinstalowaniu aplikacji, wyczyszczeniu danych przeglądarki lub zgubieniu telefonu przepadną. W zakładce „Aplikacja” jest „Kopia JSON”, a „Import JSON” przywraca z niej kupony. Gdy uzbiera się 5 ważnych kuponów bez kopii, Kaucjusz o niej przypomni. Można to tam wyłączyć.
 
 ## Zgłaszanie problemów
+
+Gdy kod się nie odczytuje, zrób zdjęcie z bliska, z kodem kreskowym i sumą w kadrze. Długi paragon nie musi zmieścić się cały.
 
 [Opisz problem lub pomysł](https://github.com/nikarmo/Kaucjusz/issues/new?template=problem.yml). Zgłoszenia są publiczne, więc **zasłoń na zdjęciach kod kreskowy i numer kuponu**, bo każdy mógłby go użyć.
 
