@@ -56,7 +56,7 @@ export function findIssueDate(
 
 /**
  * Aldi prints the voucher data inside the code:
- * 0114610324 251201 093940 000050 = voucher 0324, 2025-12-01 09:39:40, 0,50 zł.
+ * 0100000001 251201 120000 000050 = voucher 0001, 2025-12-01 12:00:00, 0,50 zł (made-up number).
  */
 export function parseAldiCode(
   code: string,

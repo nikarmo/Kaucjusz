@@ -101,7 +101,7 @@ export function sanitizeBarcodeText(raw: string, format?: string): string {
   if (isQrFormat(format)) return clean.trim();
   // Remove ASCII control characters (including GS 0x1D / FNC1)
   clean = clean.replace(/[\u0000-\u001F\u007F]/g, '');
-  // If GS1 HRI formatted purely with digits & parentheses e.g. "(20)10(00)002000501125216299"
+  // If GS1 HRI formatted purely with digits & parentheses e.g. "(20)10(00)002000500000000001"
   if (/^[\d()]+$/.test(clean) && clean.includes('(')) {
     clean = clean.replace(/[()]/g, '');
   }

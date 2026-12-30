@@ -9,7 +9,7 @@ describe('resolveLinearBarcode', () => {
 
   it('knows the real width of a Biedronka code', () => {
     // start + 14 digit pairs + checksum (11 modules each) + stop (13)
-    expect(resolveLinearBarcode('9841472552221179751907300603')).toEqual({
+    expect(resolveLinearBarcode('9812345678901234567890123452')).toEqual({
       format: 'CODE128',
       modules: 16 * 11 + 13,
     });

@@ -252,10 +252,10 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
   }
 
   // 3a. Polish Lidl Tomra GS1-128 deposit voucher format (24 digits starting with 2010)
-  // Real examples:
-  // - 2010 0000 2 00050 1125216299 -> deposit packaging, 00050 groszy = 0,50 zł
-  // - 2010 0010 2 00000 1421103946 -> packaging without deposit, 0010 groszy = 0,10 zł
-  // - 2010 0030 2 00250 2009110980 -> both: 0,30 zł + 2,50 zł = 2,80 zł
+  // Examples with made-up numbers:
+  // - 2010 0000 2 00050 0000000001 -> deposit packaging, 00050 groszy = 0,50 zł
+  // - 2010 0010 2 00000 0000000002 -> packaging without deposit, 0010 groszy = 0,10 zł
+  // - 2010 0030 2 00250 0000000003 -> both: 0,30 zł + 2,50 zł = 2,80 zł
   if (/^2010\d{20}$/.test(code)) {
     if (!result.detectedStore) {
       result.detectedStore = 'Lidl';
@@ -275,7 +275,7 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
   }
 
   // 3b. Polish Lidl / RVM Systems long CODE-128 coupon format (18–20 digits starting with 20)
-  // Real example: 2001179100019000005 -> prefix 20 + store 01179 + seq 100019 + grosze 000005 (= 0,05 zł)
+  // Example with made-up numbers: 2001234000001000005 -> prefix 20 + store 01234 + seq 000001 + grosze 000005 (= 0,05 zł)
   if (/^20\d{16,18}$/.test(code)) {
     const grosze6 = Number.parseInt(code.slice(-6), 10);
     if (!result.detectedStore) {
@@ -289,9 +289,9 @@ export function parseDepositBarcode(rawCode: string, format = 'CODE_128'): Parse
   }
 
   // 3c. Polish Biedronka (Jeronimo Martins) RVM CODE-128 voucher format (28 digits starting with 98 + GS1 Mod-10 check digit)
-  // Real examples:
-  // - 9826047464601176864875100509 (0,50 zł, check digit 9)
-  // - 9841472552221179751907300603 (6,00 zł, check digit 3)
+  // Examples with made-up numbers:
+  // - 9800000000000000000000000012 (check digit 2)
+  // - 9812345678901234567890123452 (check digit 2)
   // Note: Biedronka's 28-digit token is a central voucher ID (does not encode PLN amount in plaintext);
   // the exact refund amount is extracted via receipt OCR.
   if (/^98\d{26}$/.test(code) && hasValidGs1Mod10CheckDigit(code)) {

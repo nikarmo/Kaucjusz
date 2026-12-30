@@ -3,7 +3,7 @@ import { buildAppIntentUrl, buildVoucherLink, findSharedVoucher, readVoucherLink
 
 const now = new Date('2026-12-25T10:00:00.000Z');
 const voucher: SharedVoucher = {
-  code: '201000302002502009110980',
+  code: '201000302002500000000003',
   format: 'CODE_128',
   store: 'Lidl',
   amount: 2.8,
@@ -19,7 +19,7 @@ const reopen = (v: SharedVoucher) => {
 describe('voucher links', () => {
   it('is short and readable', () => {
     expect(buildVoucherLink(voucher)).toBe(
-      'https://nikarmo.github.io/Kaucjusz/#kupon=Lidl;2.80;201000302002502009110980;2027-04-04;8'
+      'https://nikarmo.github.io/Kaucjusz/#kupon=Lidl;2.80;201000302002500000000003;2027-04-04;8'
     );
     expect(reopen(voucher)).toEqual(voucher);
   });
@@ -79,6 +79,6 @@ describe('findSharedVoucher', () => {
 
   it('tells a damaged link from ordinary text', () => {
     expect(findSharedVoucher('https://nikarmo.github.io/Kaucjusz/#kupon=Lidl;2.80')).toBeNull();
-    expect(findSharedVoucher('9841472552221179751907300603')).toBeUndefined();
+    expect(findSharedVoucher('9812345678901234567890123452')).toBeUndefined();
   });
 });
