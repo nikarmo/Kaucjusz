@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReceiptOcrText } from './receiptOcr';
+import { parseReceiptOcrText, withDepositOnly } from './receiptOcr';
 
 const parse = (...lines: string[]) => {
   const { rawText: _raw, ...fields } = parseReceiptOcrText(lines.join('\n'));
@@ -96,5 +96,13 @@ describe('parseReceiptOcrText', () => {
   it('returns nothing for unreadable text', () => {
     expect(parse('~~ ;; ||')).toEqual({});
     expect(parse('')).toEqual({});
+  });
+});
+
+describe('withDepositOnly', () => {
+  it('drops an amount that cannot be a deposit, and keeps the rest', () => {
+    expect(withDepositOnly({ store: 'Lidl', amount: 0.11, rawText: '' })).toEqual({ store: 'Lidl', amount: undefined, rawText: '' });
+    expect(withDepositOnly({ amount: 0.1, rawText: '' }).amount).toBe(0.1);
+    expect(withDepositOnly({ amount: 72.5, rawText: '' }).amount).toBe(72.5);
   });
 });

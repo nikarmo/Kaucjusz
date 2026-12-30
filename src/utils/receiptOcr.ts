@@ -1,6 +1,12 @@
 import { createWorker, type Worker } from 'tesseract.js';
-import { decodeBarcodeFromCanvas, estimateBarcodeDeskewAngles, findBarcodeBand } from './barcodeDecoder';
+import {
+  decodeBarcodeFromCanvas,
+  estimateBarcodeDeskewAngles,
+  findBarcodeBox,
+  findBarcodeLean,
+} from './barcodeDecoder';
 import { toIsoDate } from './dates';
+import { tracePaper } from './paperOutline';
 import { findIssueDate } from './issueDate';
 
 export interface ReceiptOcrResult {
@@ -44,6 +50,9 @@ const STORE_OCR_PATTERNS: Array<{ name: string; patterns: RegExp[] }> = [
 ];
 
 const OCR_LONG_SIDE = 1300;
+/** A long, narrow receipt may be longer, so that its small print stays readable */
+const OCR_SHORT_SIDE = 850;
+const OCR_MAX_SIDE = 2200;
 
 function canUseTwoWorkers(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -400,6 +409,15 @@ function findReceiptPaperCrop(
   return { x: rx0, y: ry0, w: rw, h: rh };
 }
 
+/** Deposits are multiples of 5 groszy; anything else is a misread digit */
+export function withDepositOnly(parsed: ReceiptOcrResult): ReceiptOcrResult {
+  const isDeposit = parsed.amount === undefined || Math.round(parsed.amount * 100) % 5 === 0;
+  return isDeposit ? parsed : { ...parsed, amount: undefined };
+}
+
+const gapTo = (a: { y0: number; y1: number }, b: { y0: number; y1: number }) =>
+  Math.max(0, a.y0 - b.y1, b.y0 - a.y1);
+
 /**
  * Finds solid black bars with white text (the total on most vouchers) and returns them
  * inverted, so that each can be read on its own.
@@ -409,7 +427,12 @@ function cutOutBanners(canvas: HTMLCanvasElement): HTMLCanvasElement[] {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return [];
   const { data } = ctx.getImageData(0, 0, width, height);
-  const minRun = Math.round(width * 0.07);
+  // Next to the barcode there is only paper, so the background cannot be taken for a bar
+  const code = findBarcodeBox(ctx.getImageData(0, 0, width, height));
+  const reach = code ? Math.round((code.x1 - code.x0) * 0.04) : 0;
+  const fromX = code ? Math.max(0, code.x0 - reach) : 0;
+  const toX = code ? Math.min(width, code.x1 + reach) : width;
+  const minRun = Math.round((toX - fromX) * 0.07);
 
   // Long dark runs inside the paper; bars of a barcode are far too narrow to count
   const bands: Array<{ y0: number; y1: number; x0: number; x1: number }> = [];
@@ -417,12 +440,12 @@ function cutOutBanners(canvas: HTMLCanvasElement): HTMLCanvasElement[] {
     let start = -1;
     let left = width;
     let right = -1;
-    for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * 4] < 110) {
+    for (let x = fromX; x <= toX; x++) {
+      if (x < toX && data[(y * width + x) * 4] < 110) {
         if (start < 0) start = x;
       } else if (start >= 0) {
-        // A run touching the edge is the background, not the receipt
-        if (start > 0 && x - start >= minRun) {
+        // Without a barcode a run touching the edge is the background, not the receipt
+        if ((code || (start > 0 && x < width)) && x - start >= minRun) {
           left = Math.min(left, start);
           right = x;
         }
@@ -443,8 +466,10 @@ function cutOutBanners(canvas: HTMLCanvasElement): HTMLCanvasElement[] {
   return bands
     .filter((b) => {
       const h = b.y1 - b.y0 + 1;
-      return h >= 16 && h <= height * 0.14 && b.x1 - b.x0 >= Math.max(width * 0.2, h * 2);
+      return h >= 16 && h <= height * 0.14 && b.x1 - b.x0 >= Math.max((toX - fromX) * 0.2, h * 2);
     })
+    // The total is usually printed right above or below the barcode
+    .sort((a, b) => (code ? gapTo(a, code) - gapTo(b, code) : 0))
     .slice(0, 4)
     .map((b) => {
       const w = b.x1 - b.x0;
@@ -469,7 +494,7 @@ function cutAtBarcode(canvas: HTMLCanvasElement): HTMLCanvasElement[] {
   const { width, height } = canvas;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return [canvas];
-  const band = findBarcodeBand(ctx.getImageData(0, 0, width, height));
+  const band = findBarcodeBox(ctx.getImageData(0, 0, width, height));
   if (!band || band.y1 - band.y0 < height * 0.04 || band.y1 - band.y0 > height * 0.5) return [canvas];
   return [
     [0, band.y0],
@@ -507,7 +532,7 @@ async function findRotation(img: HTMLImageElement): Promise<number | undefined> 
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
   canvas.getContext('2d', { willReadFrequently: true })?.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return (await decodeBarcodeFromCanvas(canvas).catch(() => null))?.rotationDeg;
+  return (await decodeBarcodeFromCanvas(canvas).catch(() => null))?.rotationDeg ?? findBarcodeLean(canvas);
 }
 
 /**
@@ -574,7 +599,14 @@ export async function extractReceiptDataFromBlob(
       ctx.fillRect(0, 0, whole.w, whole.h);
       ctx.translate(whole.w / 2, whole.h / 2);
       drawTurned(ctx, deg);
-      const paper = findReceiptPaperCrop(ctx.getImageData(0, 0, whole.w, whole.h)) ?? whole;
+      const pixels = ctx.getImageData(0, 0, whole.w, whole.h);
+      const paper = { ...(findReceiptPaperCrop(pixels) ?? whole) };
+      const code = findBarcodeBox(pixels);
+      const outline = code && tracePaper(pixels, code);
+      if (outline && outline.to - outline.from < paper.w) {
+        paper.x = outline.from;
+        paper.w = outline.to - outline.from;
+      }
       return { ...paper, centerX: whole.w / 2 - paper.x, centerY: whole.h / 2 - paper.y };
     };
 
@@ -582,8 +614,12 @@ export async function extractReceiptDataFromBlob(
       const paper = findPaper(deg);
       // Drawn from the original photo, so a receipt that is small in the frame keeps readable
       // text; small photos are enlarged
-      const ocrScale =
-        Math.min(Math.max(2, cropToOriginal), OCR_LONG_SIDE / Math.max(paper.w, paper.h)) * scaleFactor;
+      const long = Math.max(paper.w, paper.h);
+      const fit = Math.max(
+        OCR_LONG_SIDE / long,
+        Math.min(OCR_SHORT_SIDE / Math.min(paper.w, paper.h), OCR_MAX_SIDE / long)
+      );
+      const ocrScale = Math.min(Math.max(2, cropToOriginal), fit) * scaleFactor;
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(paper.w * ocrScale));
       canvas.height = Math.max(1, Math.round(paper.h * ocrScale));
@@ -613,7 +649,7 @@ export async function extractReceiptDataFromBlob(
           return data.text || '';
         })
       );
-      return parseReceiptOcrText(texts.join('\n'));
+      return withDepositOnly(parseReceiptOcrText(texts.join('\n')));
     };
     let parsed = await readAt(angle);
 
@@ -645,25 +681,30 @@ export async function extractReceiptDataFromBlob(
 
     // Without a readable total line the amount is missing or only a sum of the items that
     // were read, so look for the total in the black bar
-    if (parsed.amount === undefined || !hasTotalLine(parsed.rawText)) {
+    let isTotalKnown = hasTotalLine(parsed.rawText);
+    if (parsed.amount === undefined || !isTotalKnown) {
       for (const banner of cutOutBanners(rendered.get(angle) ?? renderOcrCanvas(angle))) {
         const { data } = await worker.recognize(banner);
-        const { amount } = parseReceiptOcrText(data.text || '');
-        // Deposits are multiples of 5 groszy; anything else is a misread digit
-        if (amount !== undefined && Math.round(amount * 100) % 5 === 0) {
+        const { amount } = withDepositOnly(parseReceiptOcrText(data.text || ''));
+        if (amount !== undefined) {
           parsed.amount = amount;
+          isTotalKnown = true;
           break;
         }
       }
     }
 
-    // If amount is still missing, try a compact inverted pass to catch white-on-black total banners
-    if (parsed.amount === undefined) {
+    // If the amount is still missing, or is a sum of items that does not match their number,
+    // try a compact inverted pass to catch white-on-black total banners
+    const isSumOfItems =
+      parsed.bottlesCount !== undefined && Math.round((parsed.amount ?? 0) * 100) === parsed.bottlesCount * 50;
+    if (parsed.amount === undefined || (!isTotalKnown && !isSumOfItems)) {
       const invPass = await worker.recognize(renderOcrCanvas(angle, true, 0.8));
-      const invParsed = parseReceiptOcrText(invPass.data.text || '');
+      const invParsed = withDepositOnly(parseReceiptOcrText(invPass.data.text || ''));
       parsed = {
         store: parsed.store || invParsed.store,
-        amount: invParsed.amount,
+        amount:
+          parsed.amount !== undefined && !hasTotalLine(invParsed.rawText) ? parsed.amount : invParsed.amount,
         bottlesCount: parsed.bottlesCount ?? invParsed.bottlesCount,
         expiryDate: parsed.expiryDate ?? invParsed.expiryDate,
         issuedDate: parsed.issuedDate ?? invParsed.issuedDate,

@@ -323,6 +323,130 @@ function buildEnhanced1DStrip(
   return new ImageData(out, nw, nh);
 }
 
+/** A photo as it lies on a canvas: turned around the middle and scaled to `width` x `height` */
+interface PlacedPhoto {
+  image: CanvasImageSource;
+  width: number;
+  height: number;
+  turn: number;
+  /** Pixels of the photo in one pixel of the canvas */
+  detail: number;
+}
+
+/** The turn, up to 15 degrees, at which the bars added up along their length are the sharpest. */
+function findLean(img: ImageData): number {
+  const { width, height, data } = img;
+  const sums = new Float32Array(width);
+  const counts = new Uint16Array(width);
+  let best = 0;
+  let bestScore = 0;
+  for (let lean = -15; lean <= 15; lean += 0.5) {
+    const slope = Math.tan((lean * Math.PI) / 180);
+    sums.fill(0);
+    counts.fill(0);
+    for (let y = Math.floor(height * 0.15); y < height * 0.85; y += 2) {
+      const shift = Math.round((y - height / 2) * slope);
+      for (let x = Math.max(0, shift); x < Math.min(width, width + shift); x++) {
+        sums[x - shift] += data[(y * width + x) * 4 + 1];
+        counts[x - shift]++;
+      }
+    }
+    let score = 0;
+    for (let x = Math.round(width * 0.15); x < width * 0.85; x++) {
+      const step = sums[x] / (counts[x] || 1) - sums[x - 1] / (counts[x - 1] || 1);
+      score += step * step;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = lean;
+    }
+  }
+  return best;
+}
+
+/** The turn that straightens the bars, even when the code itself cannot be read. */
+export function findBarcodeLean(canvas: HTMLCanvasElement): number | undefined {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return undefined;
+  const box = findBarcodeBox(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  return box ? findLean(ctx.getImageData(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0)) : undefined;
+}
+
+/** Cuts the barcode out of the original photo, with all its detail and with upright bars. */
+function cutOutBarcode(view: HTMLCanvasElement, box: RectBox, photo: PlacedPhoto): { image: ImageData; lean: number } | null {
+  const boxWidth = box.x1 - box.x0;
+  const boxHeight = box.y1 - box.y0;
+  const small = view.getContext('2d', { willReadFrequently: true })?.getImageData(box.x0, box.y0, boxWidth, boxHeight);
+  if (!small) return null;
+  const lean = findLean(small);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(boxWidth * 1.24 * photo.detail);
+  canvas.height = Math.round(boxHeight * photo.detail);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.scale(photo.detail, photo.detail);
+  ctx.rotate((lean * Math.PI) / 180);
+  ctx.translate(view.width / 2 - (box.x0 + box.x1) / 2, view.height / 2 - (box.y0 + box.y1) / 2);
+  ctx.rotate((photo.turn * Math.PI) / 180);
+  ctx.drawImage(photo.image, -photo.width / 2, -photo.height / 2, photo.width, photo.height);
+  return { image: ctx.getImageData(0, 0, canvas.width, canvas.height), lean };
+}
+
+/**
+ * One row of a barcode as if seen from closer. In a photo of a whole receipt the thinnest bars
+ * take about two pixels and blur into each other: averaging a few rows removes the grain,
+ * comparing with the neighbourhood removes shadows, and sharpening separates the bars again.
+ */
+function buildSharpStrip(img: ImageData, position: number, share: number): ImageData {
+  const scale = 4;
+  const outHeight = 40;
+  const { width } = img;
+  const rows = Math.min(img.height, Math.max(3, Math.round(img.height * share)));
+  const top = Math.min(img.height - rows, Math.max(0, Math.round(img.height * position - rows / 2)));
+
+  const mean = new Float32Array(width);
+  for (let y = top; y < top + rows; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      mean[x] += (0.299 * img.data[i] + 0.587 * img.data[i + 1] + 0.114 * img.data[i + 2]) / rows;
+    }
+  }
+
+  const near = Math.round(width * 0.016) + 2;
+  const even = mean.map((value, x) => {
+    const around = mean.subarray(Math.max(0, x - near), x + near + 1);
+    const dark = Math.min(...around);
+    const light = Math.max(...around);
+    return light - dark < 30 ? 1 : (value - dark) / (light - dark);
+  });
+  const at = (values: Float32Array, x: number) => values[Math.min(width - 1, Math.max(0, x))];
+  // About the width of the thinnest bar in the longest codes (28 digits)
+  const reach = Math.max(1, width / 370);
+  const between = (x: number) => {
+    const left = Math.floor(x);
+    return at(even, left) * (1 - x + left) + at(even, left + 1) * (x - left);
+  };
+  const sharp = even.map((value, x) => value + 2.5 * (value - (between(x - reach) + value + between(x + reach)) / 3));
+
+  const outWidth = width * scale;
+  const out = new Uint8ClampedArray(outWidth * outHeight * 4).fill(255);
+  for (let x = 0; x < outWidth; x++) {
+    const position = (x + 0.5) / scale - 0.5;
+    const left = Math.floor(position);
+    const t = position - left;
+    const [a, b, c, d] = [left - 1, left, left + 1, left + 2].map((k) => at(sharp, k));
+    // Cubic interpolation keeps the edges steep
+    const value = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    for (let y = 0; y < outHeight; y++) out.fill(value * 255, (y * outWidth + x) * 4, (y * outWidth + x) * 4 + 3);
+  }
+  return new ImageData(out, outWidth, outHeight);
+}
+
 async function runZxing(imageData: ImageData, extra?: Partial<ReaderOptions>): Promise<DecodedBarcode | null> {
   ensureZXingReady();
   const results = await readBarcodes(imageData, {
@@ -373,7 +497,7 @@ export function uprightAngle(turn: number, barAngles: number[]): number {
  */
 export async function decodeBarcodeFromCanvas(
   canvas: HTMLCanvasElement,
-  options?: { runThermalBooster?: boolean }
+  options?: { runThermalBooster?: boolean; photo?: PlacedPhoto }
 ): Promise<DecodedBarcode | null> {
   // 1. Hardware BarcodeDetector (Android ML Kit / Chrome)
   const nativeDetector = getNativeBarcodeDetector();
@@ -409,6 +533,20 @@ export async function decodeBarcodeFromCanvas(
 
   // 3. Thermal Receipt 1D Booster (handles dense 19-digit Lidl/RVM CODE-128 barcodes)
   if (options?.runThermalBooster !== false) {
+    const box = findBarcodeBox(pixels());
+    const photo = options?.photo ?? { image: canvas, width: canvas.width, height: canvas.height, turn: 0, detail: 1 };
+    const bars = box && cutOutBarcode(canvas, box, photo);
+    if (bars) {
+      for (const share of [0.12, 0.06]) {
+        for (const position of [0.3, 0.5, 0.7, 0.2, 0.85]) {
+          const strip = buildSharpStrip(bars.image, position, share);
+          const hit = await runZxing(strip, { tryRotate: false, tryDownscale: false });
+          // The strip is already straightened, so it only tells whether the photo is upside down
+          if (hit) return { ...hit, rotationDeg: normalizeAngle(bars.lean + (Math.abs(hit.rotationDeg ?? 0) > 90 ? 180 : 0)) };
+        }
+      }
+    }
+
     const candidates = find1DBarcodeCandidates(pixels());
     for (const box of candidates) {
       for (const trimOutsidePaper of [true, false]) {
@@ -600,8 +738,16 @@ export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode 
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, w, h);
 
+    const placed = (turn: number): PlacedPhoto => ({
+      image: img,
+      width: w,
+      height: h,
+      turn,
+      detail: Math.max(1, 1 / scale),
+    });
+
     // 1. Upright pass (Native + ZXing + Thermal 1D Booster)
-    const upright = await decodeBarcodeFromCanvas(canvas, { runThermalBooster: true });
+    const upright = await decodeBarcodeFromCanvas(canvas, { runThermalBooster: true, photo: placed(0) });
     if (upright) return upright;
 
     // 2. Estimate dominant bar tilt angles from Sobel gradients
@@ -632,6 +778,7 @@ export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode 
       const rotCanvas = renderRotatedCanvas(canvas, deg);
       const hit = await decodeBarcodeFromCanvas(rotCanvas, {
         runThermalBooster: idx < 4,
+        photo: placed(deg),
       });
       if (hit) {
         return { ...hit, rotationDeg: normalizeAngle(deg + (hit.rotationDeg ?? 0)) };
@@ -644,11 +791,86 @@ export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode 
   }
 }
 
-/** Rows of an upright voucher taken by the bars, where there is no text to read. */
-export function findBarcodeBand(img: ImageData): { y0: number; y1: number } | null {
-  const [box] = find1DBarcodeCandidates(img);
-  if (!box) return null;
-  // The first candidate is the middle 60% of the bars
-  const margin = (box.y1 - box.y0) / 3;
-  return { y0: Math.max(0, Math.round(box.y0 - margin)), y1: Math.min(img.height, Math.round(box.y1 + margin)) };
+/**
+ * Finds the bars of an upright 1D barcode. Bars stay vertical over many rows, which neither
+ * lines of small print nor a woven background do.
+ */
+export function findBarcodeBox(img: ImageData): RectBox | null {
+  const { width, height, data } = img;
+  if (width < 80 || height < 80) return null;
+  const stepY = Math.max(2, Math.floor(height / 260));
+  const gh = Math.floor(height / stepY);
+  const binW = Math.max(2, Math.floor(width / 300));
+  const gw = Math.floor(width / binW);
+  const luma = (x: number, y: number): number => {
+    const i = (y * width + x) * 4;
+    return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  };
+
+  // How strong the vertical edges are, smoothed along the row to join the bars
+  const edges = new Float32Array(gw * gh);
+  const rx = Math.max(2, Math.round(gw * 0.015));
+  const row = new Float32Array(gw);
+  for (let gy = 1; gy < gh - 1; gy++) {
+    const y = gy * stepY;
+    row.fill(0);
+    for (let x = 1; x < Math.min(width - 1, gw * binW); x++) {
+      const across = Math.abs(luma(x + 1, y) - luma(x - 1, y));
+      const along = Math.abs(luma(x, y + stepY) - luma(x, y - stepY));
+      if (across - along * 1.4 > 18) row[Math.floor(x / binW)] += Math.min(120, across - along * 1.4);
+    }
+    for (let gx = 0; gx < gw; gx++) {
+      let sum = 0;
+      for (let k = Math.max(0, gx - rx); k <= Math.min(gw - 1, gx + rx); k++) sum += row[k];
+      edges[gy * gw + gx] = sum;
+    }
+  }
+
+  // Only what lasts over a few percent of the height is left
+  const ry = Math.max(2, Math.round(gh * 0.012));
+  const lasting = new Float32Array(gw * gh);
+  let peak = 0;
+  for (let gy = ry; gy < gh - ry; gy++) {
+    for (let gx = 0; gx < gw; gx++) {
+      let min = Infinity;
+      for (let k = -ry; k <= ry; k++) min = Math.min(min, edges[(gy + k) * gw + gx]);
+      lasting[gy * gw + gx] = min;
+      if (min > peak) peak = min;
+    }
+  }
+  if (peak <= 0) return null;
+
+  // The connected area with the most of it
+  const limit = peak * 0.25;
+  const seen = new Uint8Array(gw * gh);
+  let best: (RectBox & { sum: number }) | null = null;
+  for (let start = 0; start < lasting.length; start++) {
+    if (seen[start] || lasting[start] < limit) continue;
+    const area = { x0: gw, x1: 0, y0: gh, y1: 0, sum: 0 };
+    const stack = [start];
+    seen[start] = 1;
+    while (stack.length > 0) {
+      const at = stack.pop()!;
+      const gx = at % gw;
+      const gy = Math.floor(at / gw);
+      area.x0 = Math.min(area.x0, gx);
+      area.x1 = Math.max(area.x1, gx);
+      area.y0 = Math.min(area.y0, gy);
+      area.y1 = Math.max(area.y1, gy);
+      area.sum += lasting[at];
+      for (const next of [gx > 0 ? at - 1 : -1, gx < gw - 1 ? at + 1 : -1, at - gw, at + gw]) {
+        if (next < 0 || next >= lasting.length || seen[next] || lasting[next] < limit) continue;
+        seen[next] = 1;
+        stack.push(next);
+      }
+    }
+    if (!best || area.sum > best.sum) best = area;
+  }
+  if (!best || best.x1 - best.x0 < gw * 0.12) return null;
+  return {
+    x0: Math.max(0, (best.x0 + rx) * binW),
+    x1: Math.min(width, (best.x1 - rx + 1) * binW),
+    y0: Math.max(0, (best.y0 - ry) * stepY),
+    y1: Math.min(height, (best.y1 + ry + 1) * stepY),
+  };
 }
