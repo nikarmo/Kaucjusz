@@ -35,19 +35,19 @@ describe('findIssueDate', () => {
 
 describe('parseAldiCode', () => {
   it('reads the date and amount', () => {
-    expect(parseAldiCode('0114610324251201093940000050', now)).toEqual({
+    expect(parseAldiCode('0100000001251201120000000050', now)).toEqual({
       issuedDate: '2025-12-01',
       amount: 0.5,
     });
-    expect(parseAldiCode('0114610324251201093940000051', now)).toEqual({ issuedDate: '2025-12-01' });
+    expect(parseAldiCode('0100000001251201120000000051', now)).toEqual({ issuedDate: '2025-12-01' });
   });
 
   it('ignores other codes and impossible dates', () => {
     for (const code of [
-      '0114610324251301093940000050',
-      '0114610324251201253940000050',
-      '9826047464601176864875100509',
-      '201000002000501125216299',
+      '0100000001251301120000000050',
+      '0100000001251201250000000050',
+      '9800000000000000000000000012',
+      '201000002000500000000001',
     ]) {
       expect(parseAldiCode(code, now)).toBeUndefined();
     }

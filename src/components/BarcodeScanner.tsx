@@ -845,7 +845,7 @@ export const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
               autoComplete="off"
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
-              placeholder="np. 9841472552221179751907300603"
+              placeholder="np. 9812345678901234567890123452"
               className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-line-strong bg-surface-alt font-mono text-base tracking-wider text-ink placeholder:text-placeholder focus:outline-none focus:ring-2 focus:ring-brand-ink focus:border-brand-ink"
             />
             <p className="mt-2 text-xs text-muted">

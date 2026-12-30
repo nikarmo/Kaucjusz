@@ -33,7 +33,7 @@ async function scan(text: string) {
 describe('QR vouchers', () => {
   it.each([
     'PLN:6.50;LIDL;ABC123',
-    '9841472552221179751907300603',
+    '9812345678901234567890123452',
     'https://example.com/kupon?id=1&kwota=4,50',
     'Żabka: zwrot 2,50 zł',
     '(20)10(00)002',
@@ -58,8 +58,8 @@ describe('QR vouchers', () => {
 
   it('still cleans 1D codes', () => {
     expect(sanitizeBarcodeText(']C1(20)10\u001d(00)002', 'CODE_128')).toBe('201000002');
-    expect(parseDepositBarcode(']C1201000002000501125216299', 'CODE_128')).toMatchObject({
-      code: '201000002000501125216299',
+    expect(parseDepositBarcode(']C1201000002000500000000001', 'CODE_128')).toMatchObject({
+      code: '201000002000500000000001',
       detectedAmount: 0.5,
     });
   });

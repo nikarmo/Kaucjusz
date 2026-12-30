@@ -14,7 +14,7 @@ const UNLIMITED = 'bezterminowo';
 
 /**
  * The voucher travels inside the link, after "#", which browsers never send to a
- * server: #kupon=Lidl;2.80;201000302002502009110980;2027-04-04;8
+ * server: #kupon=Lidl;2.80;201000302002500000000003;2027-04-04;8
  * The number of items (0 = unknown) and the code format are left out when not needed.
  * The note stays private.
  */

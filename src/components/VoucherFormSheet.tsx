@@ -405,7 +405,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 spellCheck={false}
                 value={code}
                 onChange={(e) => handleCodeChange(e.target.value)}
-                placeholder="np. 201000002000501125216299"
+                placeholder="np. 201000002000500000000001"
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong bg-surface font-mono tabular-nums text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink focus:border-brand-ink"
               />
               {hasAimPrefix && (
