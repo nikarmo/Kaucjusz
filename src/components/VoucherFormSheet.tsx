@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, ImageUp, Loader2, Plus, Wand2, X } from 'lucide-react';
 import type { ParsedBarcodeResult, Voucher } from '../types/voucher';
+import { useSheetDrag } from '../hooks/useSheetDrag';
 import { sanitizeBarcodeText } from '../utils/barcodeDecoder';
 import { extractReceiptDataFromBlob } from '../utils/receiptOcr';
 import {
@@ -54,6 +55,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
   onClose,
   onSave,
 }) => {
+  const { sheetStyle, dragProps } = useSheetDrag(onClose);
   const [code, setCode] = useState('');
   const [format, setFormat] = useState('CODE_128');
   const [store, setStore] = useState('');
@@ -74,7 +76,9 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
   // OCR state
   const [ocrBusy, setOcrBusy] = useState(false);
+  const [isOcrSlow, setIsOcrSlow] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<string>('');
+  const storeSectionRef = useRef<HTMLDivElement | null>(null);
   const ocrFileInputRef = useRef<HTMLInputElement | null>(null);
   // Results of an older OCR run must not land in another voucher
   const ocrRunRef = useRef(0);
@@ -228,6 +232,17 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     }
   }, [isOpen, initialScan, editingVoucher]);
 
+  // Reading a photo must never block saving for good
+  useEffect(() => {
+    setIsOcrSlow(false);
+    if (!ocrBusy) return;
+    const timer = window.setTimeout(() => setIsOcrSlow(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, [ocrBusy]);
+
+  // An error about a field that has just been filled in is out of date
+  useEffect(() => setFormError(''), [code, store, amountInput]);
+
   // Recalculate expiry date automatically when store or scan date changes (unless user manually edited expiry)
   useEffect(() => {
     if (!isOpen || userTouchedExpiryRef.current || expiryFromOcr) return;
@@ -270,6 +285,12 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     await runReceiptOcr(file, true);
   };
 
+  const storeName = store === 'Inny sklep' ? customStore.trim() || 'Inny sklep' : store;
+  const isPastExpiry =
+    expiresAtInput !== '' && expiresAtInput < toDateTimeLocalValue(new Date().toISOString()).slice(0, 10);
+  // Saving earlier would count the validity from today instead of the printed date
+  const isReading = ocrBusy && !isOcrSlow;
+
   const missingHint = !ocrStatus.startsWith(FOUND_PREFIX)
     ? ''
     : !store
@@ -291,10 +312,10 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
 
     if (!store) {
       setFormError('Wybierz sklep — od niego zależy termin ważności kuponu.');
+      storeSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
 
-    const finalStore = store === 'Inny sklep' ? customStore.trim() || 'Inny sklep' : store;
     const parsedAmount = parseAmount(amountInput);
     if (parsedAmount <= 0 || parsedAmount > 5000) {
       setFormError('Podaj poprawną kwotę zwrotu kaucji (np. 0,50 zł lub 4,50 zł).');
@@ -307,7 +328,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
     onSave({
       code: trimmedCode,
       format,
-      store: finalStore,
+      store: storeName,
       amount: Math.round(parsedAmount * 100) / 100,
       bottlesCount: parsedBottles && parsedBottles > 0 ? parsedBottles : undefined,
       note: note.trim() || undefined,
@@ -331,29 +352,34 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
         className="hidden"
       />
 
-      <div className="w-full sm:max-w-lg sheet-safe bg-surface rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-        {/* Grab handle on mobile */}
-        <div className="sm:hidden pt-3 pb-1 flex justify-center">
-          <div className="w-10 h-1.5 rounded-full bg-handle" />
+      <div
+        style={sheetStyle}
+        className="w-full sm:max-w-lg sheet-safe bg-surface rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+      >
+        {/* Pulled down by this part, so scrolling the form never closes it */}
+        <div {...dragProps} className="shrink-0 border-b border-line select-none">
+          <div className="sm:hidden pt-3 pb-1 flex justify-center">
+            <div className="w-10 h-1.5 rounded-full bg-handle" />
+          </div>
+
+          <div className="flex items-center justify-between px-5 py-3.5">
+            <h2 id="voucher-form-title" className="text-lg font-semibold text-ink">
+              {editingVoucher ? 'Edytuj kupon kaucyjny' : 'Zapisz zeskanowany kupon'}
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Zamknij"
+              className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-muted hover:bg-surface-hover transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-line">
-          <h2 id="voucher-form-title" className="text-lg font-semibold text-ink">
-            {editingVoucher ? 'Edytuj kupon kaucyjny' : 'Zapisz zeskanowany kupon'}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Zamknij"
-            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-muted hover:bg-surface-hover transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Scrollable body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
+          {/* Scrollable body */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-5">
           {/* Live Barcode preview + Editable code input */}
           <div className="border border-line rounded-2xl p-3 bg-surface-alt space-y-2.5">
             {code.trim() ? (
@@ -486,7 +512,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
           </div>
 
           {/* Store picker */}
-          <div>
+          <div ref={storeSectionRef}>
             <span className="block text-sm font-medium text-ink mb-2">Sklep / sieć</span>
             {!store && !ocrBusy && (
               <p className="-mt-1 mb-2 text-xs text-warn">
@@ -579,7 +605,7 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
                 }}
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-line-strong text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand-ink"
               />
-              {expiresAtInput && expiresAtInput < toDateTimeLocalValue(new Date().toISOString()).slice(0, 10) && (
+              {isPastExpiry && (
                 <p className="mt-1 text-[11px] font-medium text-danger">
                   Ten termin już minął. Sprawdź datę na paragonie.
                 </p>
@@ -630,28 +656,53 @@ export const VoucherFormSheet: React.FC<VoucherFormSheetProps> = ({
             </div>
           </div>
 
-          {formError && (
-            <p className="text-xs font-medium text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5">
-              {formError}
-            </p>
-          )}
+          </div>
 
-          {/* Footer CTA inside form so Enter submits */}
-          <div className="pt-1 pb-2 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[48px] px-4 py-2.5 rounded-xl border border-line-strong text-sm font-medium text-muted hover:text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
-            >
-              Anuluj
-            </button>
-            <button
-              type="submit"
-              className="flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover active:scale-[0.99] transition-all whitespace-nowrap"
-            >
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{editingVoucher ? 'Zapisz zmiany' : 'Zapisz kupon'}</span>
-            </button>
+          {/* Always in sight, so a voucher that was read correctly is saved without scrolling */}
+          <div className="border-t border-line px-5 pt-2.5 pb-3 space-y-2.5">
+            {formError ? (
+              <p
+                role="alert"
+                className="text-xs font-medium text-danger bg-danger-soft border border-danger-line rounded-xl px-3.5 py-2.5"
+              >
+                {formError}
+              </p>
+            ) : (
+              store && (
+                <p className="text-xs text-center">
+                  <span className="text-ink-soft">
+                    {storeName}
+                    {parseAmount(amountInput) > 0 && ` · ${formatPLN(parseAmount(amountInput))}`}
+                  </span>
+                  <span className={isPastExpiry ? 'font-medium text-danger' : 'text-ink-soft'}>
+                    {!expiresAtInput
+                      ? ' · bezterminowy'
+                      : ` · ${isPastExpiry ? 'termin minął' : 'ważny do'} ${expiresAtInput.split('-').reverse().join('.')}`}
+                  </span>
+                </p>
+              )
+            )}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[48px] px-4 py-2.5 rounded-xl border border-line-strong text-sm font-medium text-muted hover:text-ink hover:bg-surface-hover transition-colors whitespace-nowrap"
+              >
+                Anuluj
+              </button>
+              <button
+                type="submit"
+                disabled={isReading}
+                className="flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover active:scale-[0.99] disabled:opacity-60 transition-all whitespace-nowrap"
+              >
+                {isReading ? (
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+                ) : (
+                  <Check className="w-4 h-4 shrink-0" />
+                )}
+                <span>{isReading ? 'Odczytuję…' : editingVoucher ? 'Zapisz zmiany' : 'Zapisz kupon'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>
