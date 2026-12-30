@@ -643,3 +643,12 @@ export async function decodeBarcodeFromFile(file: File): Promise<DecodedBarcode 
     URL.revokeObjectURL(imgUrl);
   }
 }
+
+/** Rows of an upright voucher taken by the bars, where there is no text to read. */
+export function findBarcodeBand(img: ImageData): { y0: number; y1: number } | null {
+  const [box] = find1DBarcodeCandidates(img);
+  if (!box) return null;
+  // The first candidate is the middle 60% of the bars
+  const margin = (box.y1 - box.y0) / 3;
+  return { y0: Math.max(0, Math.round(box.y0 - margin)), y1: Math.min(img.height, Math.round(box.y1 + margin)) };
+}

@@ -1,5 +1,5 @@
 import { createWorker, type Worker } from 'tesseract.js';
-import { decodeBarcodeFromCanvas, estimateBarcodeDeskewAngles } from './barcodeDecoder';
+import { decodeBarcodeFromCanvas, estimateBarcodeDeskewAngles, findBarcodeBand } from './barcodeDecoder';
 import { toIsoDate } from './dates';
 import { findIssueDate } from './issueDate';
 
@@ -45,7 +45,16 @@ const STORE_OCR_PATTERNS: Array<{ name: string; patterns: RegExp[] }> = [
 
 const OCR_LONG_SIDE = 1300;
 
-let workerPromise: Promise<Worker> | null = null;
+function canUseTwoWorkers(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  // Only Chrome tells the memory (in GB)
+  const { hardwareConcurrency = 1, deviceMemory = 4 } = navigator as Navigator & { deviceMemory?: number };
+  return hardwareConcurrency >= 4 && deviceMemory >= 4;
+}
+
+/** The text above and below the barcode is read at the same time where the phone can do it */
+const WORKERS = canUseTwoWorkers() ? 2 : 1;
+const workerPromises: Array<Promise<Worker> | null> = [null, null];
 
 // Smallest module using SIMD (from the wasm-feature-detect package)
 const SIMD_PROBE = new Uint8Array([
@@ -68,9 +77,10 @@ function ocrAssetOptions() {
   };
 }
 
-async function getOcrWorker(): Promise<Worker> {
-  if (!workerPromise) {
-    workerPromise = createWorker('eng', undefined, ocrAssetOptions())
+async function getOcrWorker(index = 0): Promise<Worker> {
+  let promise = workerPromises[index];
+  if (!promise) {
+    promise = createWorker('eng', undefined, ocrAssetOptions())
       .then(async (worker) => {
         try {
           await worker.setParameters({
@@ -84,11 +94,12 @@ async function getOcrWorker(): Promise<Worker> {
         return worker;
       })
       .catch((err) => {
-        workerPromise = null;
+        workerPromises[index] = null;
         throw err;
       });
+    workerPromises[index] = promise;
   }
-  return workerPromise;
+  return promise;
 }
 
 /**
@@ -97,9 +108,11 @@ async function getOcrWorker(): Promise<Worker> {
  */
 export function prewarmReceiptOcr(): void {
   if (typeof window === 'undefined') return;
-  void getOcrWorker().catch(() => {
-    // Ignore prewarm failures (e.g., offline without cached tessdata yet)
-  });
+  for (let i = 0; i < WORKERS; i++) {
+    void getOcrWorker(i).catch(() => {
+      // Ignore prewarm failures (e.g., offline without cached tessdata yet)
+    });
+  }
 }
 
 const TOTAL_LINE = /(?:suma|razem|zwrot|kwota|warto[sś][cć]|do\s*wyp|rabat|\bpln\b)/i;
@@ -451,6 +464,27 @@ function cutOutBanners(canvas: HTMLCanvasElement): HTMLCanvasElement[] {
     });
 }
 
+/** The parts of an upright voucher above and below its barcode, or the whole when there is none. */
+function cutAtBarcode(canvas: HTMLCanvasElement): HTMLCanvasElement[] {
+  const { width, height } = canvas;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return [canvas];
+  const band = findBarcodeBand(ctx.getImageData(0, 0, width, height));
+  if (!band || band.y1 - band.y0 < height * 0.04 || band.y1 - band.y0 > height * 0.5) return [canvas];
+  return [
+    [0, band.y0],
+    [band.y1, height],
+  ]
+    .filter(([from, to]) => to - from >= 40)
+    .map(([from, to]) => {
+      const part = document.createElement('canvas');
+      part.width = width;
+      part.height = to - from;
+      part.getContext('2d')?.drawImage(canvas, 0, -from);
+      return part;
+    });
+}
+
 function hasTotalLine(rawText = ''): boolean {
   return rawText.split('\n').some((l) => TOTAL_LINE.test(l) && /\d[.,]\d{2}/.test(l));
 }
@@ -518,61 +552,68 @@ export async function extractReceiptDataFromBlob(
     // Turning blurs small print more than such a tilt disturbs reading
     if (Math.abs(angle) < 3) angle = 0;
 
-    // Locate bright paper bounds to skip noisy background (carpet, basket, hand)
-    const paperCrop = findReceiptPaperCrop(baseImgData);
-    const sx = paperCrop ? paperCrop.x : 0;
-    const sy = paperCrop ? paperCrop.y : 0;
-    const sw = paperCrop ? paperCrop.w : w;
-    const sh = paperCrop ? paperCrop.h : h;
-
-    // Cut the paper out of the original photo, so a receipt that is small in the frame
-    // keeps readable text; small photos are enlarged
     const cropToOriginal = img.naturalWidth / w;
-    const ocrScale = Math.min(Math.max(2, cropToOriginal), OCR_LONG_SIDE / Math.max(sw, sh));
+    const drawTurned = (ctx: CanvasRenderingContext2D, deg: number) => {
+      ctx.rotate((deg * Math.PI) / 180);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    };
 
-    const renderOcrCanvas = (deg: number, invert = false, scaleFactor = 1): HTMLCanvasElement => {
-      const dw = Math.max(1, Math.round(sw * ocrScale * scaleFactor));
-      const dh = Math.max(1, Math.round(sh * ocrScale * scaleFactor));
+    // The paper is looked for in the upright photo, where its edges are vertical and horizontal,
+    // so hardly any background (carpet, basket, hand) is left to read
+    const findPaper = (deg: number) => {
       const rad = (deg * Math.PI) / 180;
       const cos = Math.abs(Math.cos(rad));
       const sin = Math.abs(Math.sin(rad));
-      const rw = Math.max(1, Math.ceil(dw * cos + dh * sin));
-      const rh = Math.max(1, Math.ceil(dw * sin + dh * cos));
-
       const canvas = document.createElement('canvas');
-      canvas.width = rw;
-      canvas.height = rh;
+      canvas.width = Math.max(1, Math.ceil(w * cos + h * sin));
+      canvas.height = Math.max(1, Math.ceil(w * sin + h * cos));
+      const whole = { x: 0, y: 0, w: canvas.width, h: canvas.height };
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return { ...whole, centerX: whole.w / 2, centerY: whole.h / 2 };
+      ctx.fillRect(0, 0, whole.w, whole.h);
+      ctx.translate(whole.w / 2, whole.h / 2);
+      drawTurned(ctx, deg);
+      const paper = findReceiptPaperCrop(ctx.getImageData(0, 0, whole.w, whole.h)) ?? whole;
+      return { ...paper, centerX: whole.w / 2 - paper.x, centerY: whole.h / 2 - paper.y };
+    };
+
+    const renderOcrCanvas = (deg: number, invert = false, scaleFactor = 1): HTMLCanvasElement => {
+      const paper = findPaper(deg);
+      // Drawn from the original photo, so a receipt that is small in the frame keeps readable
+      // text; small photos are enlarged
+      const ocrScale =
+        Math.min(Math.max(2, cropToOriginal), OCR_LONG_SIDE / Math.max(paper.w, paper.h)) * scaleFactor;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(paper.w * ocrScale));
+      canvas.height = Math.max(1, Math.round(paper.h * ocrScale));
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       if (!ctx) return canvas;
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, rw, rh);
-      ctx.translate(rw / 2, rh / 2);
-      if (deg !== 0) {
-        ctx.rotate(rad);
-      }
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(ocrScale, ocrScale);
+      ctx.translate(paper.centerX, paper.centerY);
       ctx.filter = invert
         ? 'grayscale(100%) invert(100%) contrast(150%)'
         : 'grayscale(100%) contrast(135%)';
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(
-        img,
-        sx * cropToOriginal,
-        sy * cropToOriginal,
-        sw * cropToOriginal,
-        sh * cropToOriginal,
-        -dw / 2,
-        -dh / 2,
-        dw,
-        dh
-      );
+      drawTurned(ctx, deg);
       return canvas;
     };
 
     const worker = await getOcrWorker();
+    const rendered = new Map<number, HTMLCanvasElement>();
     const readAt = async (deg: number) => {
-      const { data } = await worker.recognize(renderOcrCanvas(deg));
-      return parseReceiptOcrText(data.text || '');
+      const canvas = renderOcrCanvas(deg);
+      rendered.set(deg, canvas);
+      const texts = await Promise.all(
+        cutAtBarcode(canvas).map(async (part, i) => {
+          const reader = i % WORKERS === 0 ? worker : await getOcrWorker(i % WORKERS).catch(() => worker);
+          const { data } = await reader.recognize(part);
+          return data.text || '';
+        })
+      );
+      return parseReceiptOcrText(texts.join('\n'));
     };
     let parsed = await readAt(angle);
 
@@ -605,7 +646,7 @@ export async function extractReceiptDataFromBlob(
     // Without a readable total line the amount is missing or only a sum of the items that
     // were read, so look for the total in the black bar
     if (parsed.amount === undefined || !hasTotalLine(parsed.rawText)) {
-      for (const banner of cutOutBanners(renderOcrCanvas(angle))) {
+      for (const banner of cutOutBanners(rendered.get(angle) ?? renderOcrCanvas(angle))) {
         const { data } = await worker.recognize(banner);
         const { amount } = parseReceiptOcrText(data.text || '');
         // Deposits are multiples of 5 groszy; anything else is a misread digit
