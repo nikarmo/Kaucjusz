@@ -2,6 +2,7 @@ import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { useCallback, useEffect, useState } from 'react';
+import { IS_PLAY_BUILD } from '../lib/appVersion';
 import type { Voucher } from '../types/voucher';
 import {
   clampLeaveDelay,
@@ -33,7 +34,7 @@ function readSettings(): TillReminderSettings {
 
 /** Reminder shown when a shop's loyalty app is opened; Android app only, off by default. */
 export function useTillReminder(vouchers: Voucher[]) {
-  const supported = Capacitor.isNativePlatform();
+  const supported = Capacitor.isNativePlatform() && !IS_PLAY_BUILD;
   const [settings, setSettings] = useState(readSettings);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [installed, setInstalled] = useState<string[]>([]);

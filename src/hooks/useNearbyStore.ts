@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { IS_PLAY_BUILD } from '../lib/appVersion';
 import {
   loadStorePoints,
   nearestStores,
@@ -35,7 +36,7 @@ function readSetting(): boolean {
 
 /** Compares the position with the built-in list of shops. The position is neither stored nor sent. */
 export function useNearbyStore(hasVouchers: boolean, listOpen: boolean) {
-  const supported = 'geolocation' in navigator;
+  const supported = 'geolocation' in navigator && !IS_PLAY_BUILD;
   const [enabled, setEnabledState] = useState(() => supported && readSetting());
   const [stores, setStores] = useState<string[]>([]);
   const [status, setStatus] = useState<NearbyStatus>({ kind: 'idle' });

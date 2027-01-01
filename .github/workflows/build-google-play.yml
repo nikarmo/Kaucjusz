@@ -1,0 +1,120 @@
+name: Build Google Play (AAB)
+
+# Plik dla Google Play buduje się tylko ręcznie (Actions → Run workflow).
+# Na PR sprawdza, czy ten wariant nadal się buduje.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'scripts/**'
+      - 'package-lock.json'
+      - 'capacitor.config.ts'
+      - 'vite.config.ts'
+      - 'src/lib/appVersion.ts'
+      - '.github/workflows/build-google-play.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-aab:
+    name: Build AAB
+    runs-on: ubuntu-latest
+    env:
+      KAUCJUSZ_PLAY: 'true'
+
+    steps:
+      - name: Pobierz kod z repozytorium
+        uses: actions/checkout@v5
+
+      - name: Skonfiguruj Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Oblicz wersję aplikacji
+        id: version
+        run: |
+          echo "name=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "code=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+
+      - name: Zainstaluj zależności npm
+        run: npm ci --no-audit --no-fund
+
+      - name: Sprawdź typy i uruchom testy
+        run: |
+          npm run lint
+          npm test
+
+      - name: Zbuduj frontend (Vite)
+        env:
+          VITE_APP_VERSION: ${{ steps.version.outputs.name }}
+          VITE_APP_BUILD: ${{ steps.version.outputs.code }}
+          VITE_APP_IS_TAG: 'true'
+        run: npm run build
+
+      - name: Skonfiguruj Java 21 (dla Android Gradle Plugin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Skonfiguruj cache Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Przygotuj projekt Android
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          npx cap add android
+          node scripts/configure-android.mjs
+          npx cap sync android
+          sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode ${VERSION_CODE}/" android/app/build.gradle
+          sed -i -E "s/versionName[[:space:]]+\"[^\"]+\"/versionName \"${VERSION_NAME}\"/" android/app/build.gradle
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Zbuduj i podpisz plik AAB
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: upload
+          FILE_NAME: Kaucjusz-play-v${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}.aab
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" ]]; then
+            export ANDROID_KEYSTORE_PATH="${RUNNER_TEMP}/upload.keystore"
+            trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "::error::Brak sekretów PLAY_UPLOAD_KEYSTORE_BASE64 i PLAY_UPLOAD_KEYSTORE_PASSWORD (patrz docs/google-play.md)."
+            exit 1
+          fi
+
+          chmod +x android/gradlew
+          (cd android && ./gradlew bundleRelease --no-daemon)
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+
+          # Google odrzuciłby wersję z tymi uprawnieniami
+          if unzip -p "$AAB" base/manifest/AndroidManifest.xml | grep -aoE 'REQUEST_INSTALL_PACKAGES|SCHEDULE_EXACT_ALARM|BIND_ACCESSIBILITY_SERVICE|ACCESS_(FINE|COARSE|BACKGROUND)_LOCATION'; then
+            echo "::error::W pliku dla Google Play zostały uprawnienia, których ten wariant nie powinien mieć."
+            exit 1
+          fi
+          if [[ -n "${ANDROID_KEYSTORE_PATH:-}" ]]; then
+            jarsigner -verify "$AAB" | grep -q 'jar verified'
+          fi
+
+          mkdir -p release-artifacts
+          cp "$AAB" "release-artifacts/${FILE_NAME}"
+
+      - name: Udostępnij plik AAB
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Kaucjusz-google-play-v${{ steps.version.outputs.name }}
+          path: release-artifacts/*.aab
+          if-no-files-found: error
+          retention-days: 30

@@ -57,6 +57,8 @@ export default defineConfig(() => {
       APP_BUILD: JSON.stringify(appBuild),
       APP_BUILD_DATE: JSON.stringify(appBuildDate),
       APP_IS_RELEASE_TAG: JSON.stringify(appIsReleaseTag),
+      // Same switch as in scripts/configure-android.mjs
+      APP_IS_PLAY: JSON.stringify(process.env.KAUCJUSZ_PLAY === 'true'),
     },
     plugins: [
       react(),
@@ -99,8 +101,8 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          // The APK is a download, not a page of the app
-          navigateFallbackDenylist: [/\.apk$/],
+          // The APK is a download and the privacy policy a page of its own
+          navigateFallbackDenylist: [/\.apk$/, /prywatnosc\.html$/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wasm,bin}', 'ocr/eng.traineddata'],
           // The first is only for old browsers without SIMD and cached on first use below;
           // the other only for link previews

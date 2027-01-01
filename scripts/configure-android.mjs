@@ -10,6 +10,9 @@ const buildGradlePath = path.join(appDir, 'build.gradle');
 const resDir = path.join(appDir, 'src', 'main', 'res');
 const nativeDir = path.join(path.dirname(new URL(import.meta.url).pathname), 'native');
 
+// Build for Google Play, without the features listed at IS_PLAY_BUILD in src/lib/appVersion.ts
+const isPlay = process.env.KAUCJUSZ_PLAY === 'true';
+
 if (!fs.existsSync(appDir)) {
   console.error('Brak katalogu android/app. Najpierw uruchom: npx cap add android');
   process.exit(1);
@@ -28,7 +31,14 @@ function patchManifest() {
     '<uses-feature android:name="android.hardware.location.gps" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera" android:required="false" />',
     '<uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
-  ].filter((line) => !xml.includes(line));
+  ]
+    .filter((line) => !isPlay || !/INSTALL_PACKAGES|LOCATION|location/.test(line))
+    .filter((line) => !xml.includes(line));
+  if (isPlay && !xml.includes('SCHEDULE_EXACT_ALARM')) {
+    // Added by the notifications plugin; the reminders do not use exact alarms
+    xml = xml.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
+    additions.push('<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />');
+  }
 
   if (additions.length > 0) {
     xml = xml.replace(
@@ -36,7 +46,7 @@ function patchManifest() {
       `    ${additions.join('\n    ')}\n</manifest>`
     );
     fs.writeFileSync(manifestPath, xml, 'utf8');
-    console.log('Zaktualizowano AndroidManifest.xml (uprawnienia aparatu, lokalizacji i aktualizacji).');
+    console.log('Zaktualizowano uprawnienia w AndroidManifest.xml.');
   }
 
   // Vouchers shared from other apps and opened from links
@@ -68,7 +78,7 @@ function patchManifest() {
   }
 
   // Reminder shown when a shop's loyalty app is opened
-  if (!xml.includes('.TillReminderService')) {
+  if (!isPlay && !xml.includes('.TillReminderService')) {
     const service = `
         <service
             android:name=".TillReminderService"
@@ -109,11 +119,19 @@ function copyNativeSources() {
   if (!fs.existsSync(path.join(target, 'MainActivity.java'))) {
     throw new Error(`Nie znaleziono MainActivity.java w ${target}.`);
   }
-  for (const file of fs.readdirSync(nativeDir).filter((name) => name.endsWith('.java'))) {
+  const isLeftOut = (name) => isPlay && /^(Till|AppUpdate)/.test(name);
+  for (const file of fs.readdirSync(nativeDir).filter((name) => name.endsWith('.java') && !isLeftOut(name))) {
     fs.copyFileSync(path.join(nativeDir, file), path.join(target, file));
   }
-  fs.cpSync(path.join(nativeDir, 'res'), resDir, { recursive: true });
-  console.log('Skopiowano natywny kod (udostępnione kupony, aktualizacje, przypomnienie przy kasie).');
+  if (isPlay) {
+    const activity = path.join(target, 'MainActivity.java');
+    const java = fs.readFileSync(activity, 'utf8');
+    fs.writeFileSync(activity, java.replace(/^\s*registerPlugin\((Till|AppUpdate)\w*\.class\);\n/gm, ''), 'utf8');
+  } else {
+    // All of these belong to the reminder at the till
+    fs.cpSync(path.join(nativeDir, 'res'), resDir, { recursive: true });
+  }
+  console.log(`Skopiowano natywny kod (${isPlay ? 'wersja dla Google Play' : 'pełna wersja'}).`);
 }
 
 // 2. Copy persistent debug keystore (Base64) so CI debug builds keep a constant signature

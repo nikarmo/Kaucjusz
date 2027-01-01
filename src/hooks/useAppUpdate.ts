@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { APP_VERSION_INFO } from '../lib/appVersion';
+import { APP_VERSION_INFO, IS_PLAY_BUILD } from '../lib/appVersion';
 import { AppUpdate, checkForUpdate, type AppUpdateInfo } from '../utils/appUpdate';
 
 /** Opening the app can report itself several times at once */
@@ -18,7 +18,7 @@ function readDismissed(): string | null {
 
 /** Android app only: finds a newer APK on the Kaucjusz page and installs it on request. */
 export function useAppUpdate() {
-  const supported = Capacitor.isNativePlatform();
+  const supported = Capacitor.isNativePlatform() && !IS_PLAY_BUILD;
   const [update, setUpdate] = useState<AppUpdateInfo | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
